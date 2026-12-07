@@ -1,0 +1,10 @@
+{
+  "id": "part_arms_base_01",
+  "kind": "avatar_part",
+  "owner": "core",
+  "slot": "arms",
+  "name": "Base Arms",
+  "tags": ["starter", "anime"],
+  "mesh": "procedural:arms",
+  "colorChannels": ["primary", "secondary", "accent"]
+}

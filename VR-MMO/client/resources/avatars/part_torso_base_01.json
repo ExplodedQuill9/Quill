@@ -1,0 +1,10 @@
+{
+  "id": "part_torso_base_01",
+  "kind": "avatar_part",
+  "owner": "core",
+  "slot": "torso",
+  "name": "Base Torso",
+  "tags": ["starter", "anime"],
+  "mesh": "procedural:torso",
+  "colorChannels": ["primary", "secondary", "accent"]
+}

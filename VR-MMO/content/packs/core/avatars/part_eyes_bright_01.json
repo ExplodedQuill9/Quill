@@ -1,0 +1,10 @@
+{
+  "id": "part_eyes_bright_01",
+  "kind": "avatar_part",
+  "owner": "core",
+  "slot": "eyes",
+  "name": "Bright Eyes",
+  "tags": ["starter", "anime"],
+  "mesh": "procedural:eyes",
+  "colorChannels": ["primary", "secondary", "accent"]
+}

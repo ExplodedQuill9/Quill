@@ -1,0 +1,11 @@
+.godot/
+*.translation
+export_presets.cfg
+server/node_modules/
+server/dist/
+server/data/
+server/.env
+.env
+*.log
+.DS_Store
+*.import

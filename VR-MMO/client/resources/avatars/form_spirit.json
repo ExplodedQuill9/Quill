@@ -1,0 +1,17 @@
+{
+  "id": "form_spirit",
+  "kind": "avatar_form",
+  "owner": "core",
+  "name": "Spirit",
+  "slots": ["head", "hair", "eyes", "torso", "arms", "legs", "wings", "aura", "overlay", "outfit"],
+  "morphs": ["height", "ethereal", "face_soft", "drift"],
+  "defaultParts": {
+    "head": "head_anime_01",
+    "hair": "hair_flow_01",
+    "eyes": "eyes_bright_01",
+    "torso": "torso_base_01",
+    "arms": "arms_base_01",
+    "legs": "legs_base_01",
+    "wings": "wings_light_01"
+  }
+}

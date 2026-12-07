@@ -1,0 +1,10 @@
+{
+  "id": "part_horns_curve_01",
+  "kind": "avatar_part",
+  "owner": "core",
+  "slot": "horns",
+  "name": "Curve Horns",
+  "tags": ["starter", "anime"],
+  "mesh": "procedural:horns",
+  "colorChannels": ["primary", "secondary", "accent"]
+}

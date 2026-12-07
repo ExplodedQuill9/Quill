@@ -1,0 +1,12 @@
+{
+  "id": "zone_practice_hollow",
+  "kind": "zone",
+  "owner": "core",
+  "name": "Practice Hollow",
+  "tagline": "Draw your first edge.",
+  "safe": false,
+  "spawn": { "x": 40, "y": 0, "z": 0 },
+  "links": ["zone_first_light"],
+  "encounter": "training_sparks",
+  "notes": "Short combat tutorial space for quest_first_edge."
+}

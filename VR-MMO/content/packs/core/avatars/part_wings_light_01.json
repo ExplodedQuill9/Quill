@@ -1,0 +1,10 @@
+{
+  "id": "part_wings_light_01",
+  "kind": "avatar_part",
+  "owner": "core",
+  "slot": "wings",
+  "name": "Light Wings",
+  "tags": ["starter", "anime"],
+  "mesh": "procedural:wings",
+  "colorChannels": ["primary", "secondary", "accent"]
+}

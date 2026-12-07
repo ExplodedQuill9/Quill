@@ -1,0 +1,15 @@
+{
+  "id": "form_construct",
+  "kind": "avatar_form",
+  "owner": "core",
+  "name": "Construct",
+  "slots": ["head", "eyes", "torso", "arms", "legs", "aura", "overlay", "outfit", "weapon"],
+  "morphs": ["height", "build", "plate_gap", "core_glow"],
+  "defaultParts": {
+    "head": "head_anime_01",
+    "eyes": "eyes_bright_01",
+    "torso": "torso_base_01",
+    "arms": "arms_base_01",
+    "legs": "legs_base_01"
+  }
+}

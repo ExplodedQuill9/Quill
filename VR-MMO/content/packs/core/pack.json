@@ -1,0 +1,29 @@
+{
+  "id": "core",
+  "name": "Archaea Core",
+  "version": "0.1.0",
+  "authors": ["host"],
+  "description": "Starter existence space: First Light, First Edge quest, base avatar forms/parts.",
+  "adds": [
+    "zones/zone_first_light.json",
+    "zones/zone_practice_hollow.json",
+    "npcs/npc_keeper_nyra.json",
+    "quests/quest_first_edge.json",
+    "items/item_starter_blade.json",
+    "avatars/form_humanoid_anime.json",
+    "avatars/form_beastkin.json",
+    "avatars/form_construct.json",
+    "avatars/form_spirit.json",
+    "avatars/part_head_anime_01.json",
+    "avatars/part_hair_flow_01.json",
+    "avatars/part_eyes_bright_01.json",
+    "avatars/part_torso_base_01.json",
+    "avatars/part_arms_base_01.json",
+    "avatars/part_legs_base_01.json",
+    "avatars/part_tail_fox_01.json",
+    "avatars/part_wings_light_01.json",
+    "avatars/part_horns_curve_01.json",
+    "avatars/outfit_starter_coat_01.json"
+  ],
+  "requires": []
+}

@@ -1,0 +1,14 @@
+{
+  "id": "npc_keeper_nyra",
+  "kind": "npc",
+  "owner": "core",
+  "name": "Keeper Nyra",
+  "zoneId": "zone_first_light",
+  "role": "guide",
+  "position": { "x": 2, "y": 0, "z": -4 },
+  "lines": {
+    "intro": "Welcome to First Light. Your body is yours — shape it whenever you wish. But first… take up a blade and learn this world’s weight.",
+    "after_blade": "Good. The Practice Hollow waits east of the plaza. Clear it, then this town is truly yours.",
+    "after_quest": "The floors above are unfinished — that is by design. Add to this world. Do not erase what others have given… unless you are the Host."
+  }
+}

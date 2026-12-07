@@ -1,0 +1,10 @@
+{
+  "id": "part_hair_flow_01",
+  "kind": "avatar_part",
+  "owner": "core",
+  "slot": "hair",
+  "name": "Flow Hair",
+  "tags": ["starter", "anime"],
+  "mesh": "procedural:hair",
+  "colorChannels": ["primary", "secondary", "accent"]
+}

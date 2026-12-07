@@ -1,0 +1,9 @@
+{
+  "id": "example_add_only",
+  "name": "Example Add-Only Pack",
+  "version": "1.0.0",
+  "authors": ["contributor"],
+  "description": "Shows how to ADD a new item without touching existing ids. Do not copy ids from core.",
+  "adds": ["items/item_community_charm_01.json"],
+  "requires": ["core"]
+}

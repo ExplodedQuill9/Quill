@@ -1,0 +1,13 @@
+{
+  "id": "zone_first_light",
+  "kind": "zone",
+  "owner": "core",
+  "name": "Town of First Light",
+  "tagline": "Where every link begins.",
+  "sao_floor": 1,
+  "safe": true,
+  "spawn": { "x": 0, "y": 0, "z": 0 },
+  "links": ["zone_practice_hollow"],
+  "ambiance": "anime_town_dusk",
+  "notes": "Plaza, mirror customizer, Keeper Nyra, board for community adds."
+}

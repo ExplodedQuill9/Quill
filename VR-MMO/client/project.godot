@@ -1,0 +1,34 @@
+; Engine configuration file.
+config_version=5
+
+[application]
+config/name="Archaea Online"
+config/description="Open SAO/ESO-inspired VR MMO foundation — Quest + PCVR"
+run/main_scene="res://scenes/boot/Boot.tscn"
+config/features=PackedStringArray("4.3", "Forward Plus")
+config/icon="res://icon.svg"
+
+[autoload]
+GameState="*res://scripts/autoload/GameState.gd"
+Net="*res://scripts/autoload/Net.gd"
+AvatarCatalog="*res://scripts/autoload/AvatarCatalog.gd"
+
+[display]
+window/size/viewport_width=1920
+window/size/viewport_height=1080
+window/handheld/orientation=1
+
+[layer_names]
+3d_physics/layer_1="world"
+3d_physics/layer_2="player"
+3d_physics/layer_3="interact"
+
+[rendering]
+renderer/rendering_method="mobile"
+anti_aliasing/quality/msaa_3d=1
+
+[xr]
+openxr/enabled=true
+openxr/form_factor=0
+openxr/submit_depth_buffer=true
+openxr/reference_space=1

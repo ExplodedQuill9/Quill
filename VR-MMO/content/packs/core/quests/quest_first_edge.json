@@ -1,0 +1,33 @@
+{
+  "id": "quest_first_edge",
+  "kind": "quest",
+  "owner": "core",
+  "name": "First Edge",
+  "eso_style": true,
+  "level": 1,
+  "zoneId": "zone_first_light",
+  "steps": [
+    {
+      "id": "talk_nyra",
+      "type": "talk",
+      "target": "npc_keeper_nyra",
+      "journal": "Speak with Keeper Nyra in the plaza."
+    },
+    {
+      "id": "claim_blade",
+      "type": "claim",
+      "target": "item_starter_blade",
+      "journal": "Claim your starter blade from the armory plinth."
+    },
+    {
+      "id": "clear_hollow",
+      "type": "clear",
+      "target": "zone_practice_hollow",
+      "journal": "Enter the Practice Hollow and clear the training sparks."
+    }
+  ],
+  "rewards": {
+    "flags": ["quest_first_edge_done", "customizer_unlocked"],
+    "xp": { "one_handed": 1, "exploration": 1 }
+  }
+}

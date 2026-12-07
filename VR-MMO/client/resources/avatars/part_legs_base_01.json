@@ -1,0 +1,10 @@
+{
+  "id": "part_legs_base_01",
+  "kind": "avatar_part",
+  "owner": "core",
+  "slot": "legs",
+  "name": "Base Legs",
+  "tags": ["starter", "anime"],
+  "mesh": "procedural:legs",
+  "colorChannels": ["primary", "secondary", "accent"]
+}

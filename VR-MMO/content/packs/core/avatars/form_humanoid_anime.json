@@ -1,0 +1,17 @@
+{
+  "id": "form_humanoid_anime",
+  "kind": "avatar_form",
+  "owner": "core",
+  "name": "Anime Humanoid",
+  "slots": ["head", "hair", "eyes", "ears", "horns", "torso", "arms", "legs", "tail", "wings", "aura", "outfit", "weapon"],
+  "morphs": ["height", "build", "face_soft", "leg_length", "shoulder"],
+  "defaultParts": {
+    "head": "head_anime_01",
+    "hair": "hair_flow_01",
+    "eyes": "eyes_bright_01",
+    "torso": "torso_base_01",
+    "arms": "arms_base_01",
+    "legs": "legs_base_01",
+    "outfit": "starter_coat_01"
+  }
+}

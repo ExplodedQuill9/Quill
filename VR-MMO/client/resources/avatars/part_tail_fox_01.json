@@ -1,0 +1,10 @@
+{
+  "id": "part_tail_fox_01",
+  "kind": "avatar_part",
+  "owner": "core",
+  "slot": "tail",
+  "name": "Fox Tail",
+  "tags": ["starter", "anime"],
+  "mesh": "procedural:tail",
+  "colorChannels": ["primary", "secondary", "accent"]
+}

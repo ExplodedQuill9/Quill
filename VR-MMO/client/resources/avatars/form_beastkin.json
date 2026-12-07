@@ -1,0 +1,18 @@
+{
+  "id": "form_beastkin",
+  "kind": "avatar_form",
+  "owner": "core",
+  "name": "Beastkin",
+  "slots": ["head", "hair", "eyes", "ears", "horns", "torso", "arms", "legs", "tail", "wings", "aura", "outfit", "weapon"],
+  "morphs": ["height", "build", "snout", "digitigrade", "fur_flow"],
+  "defaultParts": {
+    "head": "head_anime_01",
+    "hair": "hair_flow_01",
+    "eyes": "eyes_bright_01",
+    "torso": "torso_base_01",
+    "arms": "arms_base_01",
+    "legs": "legs_base_01",
+    "tail": "tail_fox_01",
+    "outfit": "starter_coat_01"
+  }
+}

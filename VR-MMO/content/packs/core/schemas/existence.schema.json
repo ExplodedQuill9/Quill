@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://archaea.local/schemas/existence.schema.json",
+  "title": "ExistenceRecord",
+  "type": "object",
+  "required": ["id", "kind", "owner"],
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 64,
+      "description": "Globally unique. New content must not reuse an existing id (add-only)."
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "avatar_part",
+        "avatar_form",
+        "item",
+        "quest",
+        "npc",
+        "zone",
+        "placement"
+      ]
+    },
+    "owner": {
+      "type": "string",
+      "description": "Creator account or pack id. Others cannot take this over."
+    }
+  },
+  "additionalProperties": true
+}

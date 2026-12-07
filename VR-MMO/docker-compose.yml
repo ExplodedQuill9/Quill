@@ -1,0 +1,24 @@
+services:
+  archaea-host:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.server
+    ports:
+      - "8787:8787"
+    environment:
+      PORT: "8787"
+      ARCHAEA_ADMIN_KEY: "${ARCHAEA_ADMIN_KEY:?Set ARCHAEA_ADMIN_KEY in your environment}"
+      ARCHAEA_ADD_ONLY: "${ARCHAEA_ADD_ONLY:-1}"
+      ARCHAEA_ALLOW_PACK_CODE: "0"
+      ARCHAEA_PUBLIC_WS: "${ARCHAEA_PUBLIC_WS:-ws://127.0.0.1:8787}"
+      ARCHAEA_PUBLIC_NAME: "${ARCHAEA_PUBLIC_NAME:-Archaea Online}"
+      ARCHAEA_DATA_DIR: /data
+    volumes:
+      # Persistent existence space + audit — only you mount/manage this
+      - archaea_data:/data
+      - ./content/packs:/app/content/packs:ro
+    restart: unless-stopped
+    # No docker.sock mount. No privileged mode. Packs cannot reach the host OS.
+
+volumes:
+  archaea_data:

@@ -1,0 +1,10 @@
+{
+  "id": "outfit_starter_coat_01",
+  "kind": "avatar_part",
+  "owner": "core",
+  "slot": "outfit",
+  "name": "Starter Coat",
+  "tags": ["starter", "anime"],
+  "mesh": "procedural:outfit",
+  "colorChannels": ["primary", "secondary", "accent"]
+}

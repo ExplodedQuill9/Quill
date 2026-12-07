@@ -1,0 +1,10 @@
+{
+  "id": "item_starter_blade",
+  "kind": "item",
+  "owner": "core",
+  "name": "Firstlight Blade",
+  "slot": "weapon",
+  "damage": 6,
+  "rarity": "common",
+  "description": "A simple edge for a first floor. Yours until you forge better."
+}

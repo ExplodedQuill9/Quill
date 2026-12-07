@@ -1,0 +1,10 @@
+{
+  "id": "part_head_anime_01",
+  "kind": "avatar_part",
+  "owner": "core",
+  "slot": "head",
+  "name": "Anime Head",
+  "tags": ["starter", "anime"],
+  "mesh": "procedural:head",
+  "colorChannels": ["primary", "secondary", "accent"]
+}
