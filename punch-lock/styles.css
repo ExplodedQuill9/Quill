@@ -418,19 +418,34 @@ select {
   padding: 22px;
 }
 
-.toast-body {
-  display: grid;
-  gap: 16px;
-}
-
-.toast-body p {
-  margin: 0;
-  line-height: 1.45;
-}
-
 .danger-text {
   color: var(--danger);
   font-weight: 600;
+}
+
+.snackbar {
+  position: fixed;
+  left: 50%;
+  bottom: max(18px, env(safe-area-inset-bottom));
+  z-index: 40;
+  width: min(420px, calc(100% - 24px));
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: var(--ink);
+  color: var(--paper);
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: center;
+  box-shadow: var(--shadow);
+  transform: translateX(-50%) translateY(12px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 180ms ease, transform 180ms ease;
+}
+
+.snackbar.is-visible {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
 }
 
 @media (max-width: 420px) {

@@ -33,10 +33,11 @@
     editIn: document.getElementById("editIn"),
     editOut: document.getElementById("editOut"),
     cancelEditBtn: document.getElementById("cancelEditBtn"),
-    toastDialog: document.getElementById("toastDialog"),
-    toastText: document.getElementById("toastText"),
-    toastOk: document.getElementById("toastOk"),
+    snackbar: document.getElementById("snackbar"),
   };
+
+  /** @type {number|undefined} */
+  let snackbarTimer;
 
   /** @type {Store} */
   let store = loadStore();
@@ -204,8 +205,20 @@
   }
 
   function toast(message) {
-    els.toastText.textContent = message;
-    els.toastDialog.showModal();
+    els.snackbar.hidden = false;
+    els.snackbar.textContent = message;
+    // Force reflow so the show transition plays when messages repeat.
+    void els.snackbar.offsetWidth;
+    els.snackbar.classList.add("is-visible");
+    clearTimeout(snackbarTimer);
+    snackbarTimer = window.setTimeout(() => {
+      els.snackbar.classList.remove("is-visible");
+      window.setTimeout(() => {
+        if (!els.snackbar.classList.contains("is-visible")) {
+          els.snackbar.hidden = true;
+        }
+      }, 200);
+    }, 2200);
   }
 
   function tickClock() {
@@ -570,7 +583,6 @@
     els.editDialog.close();
   });
   els.editForm.addEventListener("submit", saveEdit);
-  els.toastOk.addEventListener("click", () => els.toastDialog.close());
 
   if ("serviceWorker" in navigator) {
     navigator.serviceWorker.register("./sw.js").catch(() => {
