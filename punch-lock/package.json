@@ -2,9 +2,8 @@
   "name": "punch-lock",
   "version": "1.0.0",
   "private": true,
-  "description": "Personal punch clock for split-shift hour tracking",
+  "description": "On-duty punch clock for DSP fleet",
   "scripts": {
-    "start": "python3 -m http.server 4173 --bind 127.0.0.1",
-    "serve": "python3 -m http.server 4173 --bind 127.0.0.1"
+    "build": "rm -rf dist && mkdir -p dist/public/icons && cp index.html app.js styles.css sw.js manifest.webmanifest dist/ && cp public/icons/icon.svg dist/public/icons/"
   }
 }
