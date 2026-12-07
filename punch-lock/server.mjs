@@ -4,8 +4,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const root = fs.existsSync(path.join(__dirname, "dist", "index.html"))
-  ? path.join(__dirname, "dist")
+const root = fs.existsSync(path.join(__dirname, "public", "index.html"))
+  ? path.join(__dirname, "public")
   : __dirname;
 const port = Number(process.env.PORT || 4173);
 

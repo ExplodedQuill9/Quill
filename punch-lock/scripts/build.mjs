@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 const root = process.cwd();
-const dist = path.join(root, "dist");
+const outDir = path.join(root, "public");
 
 function rm(p) {
   fs.rmSync(p, { recursive: true, force: true });
@@ -20,8 +20,8 @@ function copy(src, dest) {
   fs.copyFileSync(src, dest);
 }
 
-rm(dist);
-fs.mkdirSync(dist, { recursive: true });
+rm(outDir);
+fs.mkdirSync(outDir, { recursive: true });
 
 for (const file of [
   "index.html",
@@ -30,12 +30,12 @@ for (const file of [
   "sw.js",
   "manifest.webmanifest",
 ]) {
-  copy(path.join(root, file), path.join(dist, file));
+  copy(path.join(root, file), path.join(outDir, file));
 }
-copy(path.join(root, "icons"), path.join(dist, "icons"));
+copy(path.join(root, "icons"), path.join(outDir, "icons"));
 
-if (!fs.existsSync(path.join(dist, "index.html"))) {
-  console.error("build failed: dist/index.html missing");
+if (!fs.existsSync(path.join(outDir, "index.html"))) {
+  console.error("build failed: public/index.html missing");
   process.exit(1);
 }
-console.log("built dist/index.html");
+console.log("built public/index.html");
