@@ -1,0 +1,19 @@
+{
+  "name": "Punch Lock",
+  "short_name": "Punch Lock",
+  "description": "Lock your punches and track split-shift hours on your phone.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#102A2E",
+  "theme_color": "#102A2E",
+  "icons": [
+    {
+      "src": "public/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
