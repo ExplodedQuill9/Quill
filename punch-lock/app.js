@@ -227,13 +227,13 @@
     if (open) {
       els.liveClock.textContent = formatElapsed(segmentDurationMs(open.seg, now.getTime()));
       els.clockAction.textContent = "OUT";
-      els.statusLine.textContent = "Tracking";
+      els.statusLine.textContent = "On duty · wait counts";
       els.punchBtn.classList.add("is-out");
       els.punchBtn.setAttribute("aria-label", "Punch out");
     } else {
       els.liveClock.textContent = formatWallClock(now);
       els.clockAction.textContent = "IN";
-      els.statusLine.textContent = "Tap to start";
+      els.statusLine.textContent = "Tap when you arrive";
       els.punchBtn.classList.remove("is-out");
       els.punchBtn.setAttribute("aria-label", "Punch in");
     }
@@ -284,7 +284,7 @@
           return `<li>
             <div class="seg-times">Punch ${i + 1}: ${formatTime(seg.inAt)} → ${formatTime(seg.outAt)}</div>
             <div>${formatHours(msToHours(segmentDurationMs(seg)))}</div>
-            <div class="seg-meta">${open ? "Tracking" : "Actual time"}${day.locked ? " · Locked" : ""}</div>
+            <div class="seg-meta">${open ? "On duty now" : "On-duty time"}${day.locked ? " · Locked" : ""}</div>
           </li>`;
         })
         .join("");
@@ -391,7 +391,7 @@
     lines.push("");
     lines.push(`Total: ${msToHours(dayTotalMs(day)).toFixed(2)} hours`);
     lines.push(`Week so far: ${currentWeekHours().toFixed(2)} / ${HOUR_GOAL} h (Sun–Sat)`);
-    lines.push("Source: personal Punch Lock log (actual punch times only)");
+    lines.push("Source: Punch Lock on-duty log (includes van wait time)");
     return lines.join("\n");
   }
 
@@ -412,7 +412,7 @@
 
     lines.push("");
     lines.push(`Total: ${msToHours(weekTotalMs(dates)).toFixed(2)} hours`);
-    lines.push("Source: personal Punch Lock log (actual punch times only)");
+    lines.push("Source: Punch Lock on-duty log (includes van wait time)");
     return lines.join("\n");
   }
 

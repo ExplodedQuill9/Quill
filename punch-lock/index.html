@@ -11,7 +11,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta
       name="description"
-      content="Personal punch clock. One center button clocks real time only — no edits after the fact."
+      content="Simple on-duty clock for Amazon DSP fleet. Records real punch time, including waiting for vans."
     />
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" href="./public/icons/icon.svg" type="image/svg+xml" />
@@ -35,7 +35,7 @@
           <span class="clock-face">
             <span class="clock-action" id="clockAction">IN</span>
             <span class="clock-time" id="liveClock">0:00:00</span>
-            <span class="clock-caption" id="statusLine">Tap to start</span>
+            <span class="clock-caption" id="statusLine">Tap when you arrive</span>
           </span>
         </button>
         <p class="forty-meter" id="fortyMeter" aria-live="polite">This week: 0.00 / 40 h</p>
@@ -88,8 +88,8 @@
           <input type="text" id="workerName" maxlength="60" placeholder="Optional" autocomplete="name" />
         </label>
         <p class="hint">
-          Real punch times only — no edits after. Weeks run Sunday–Saturday. Hours stay on this phone.
-          Previous weeks auto-clear next Wednesday.
+          Built for DSP fleet: tap in when you’re there (waiting for vans still counts), tap out when you’re done.
+          Real punch times only — no edits. Sun–Sat weeks. Auto-clears previous week on Wednesday.
         </p>
         <div class="row-actions">
           <button type="button" class="ghost-btn" id="clearWeekBtn">Clear this week now</button>

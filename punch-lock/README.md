@@ -1,11 +1,11 @@
 # Punch Lock
 
-Personal punch clock for your phone. One center clock button records actual punch times only — no edits after the fact.
+Simple on-duty clock for Amazon DSP fleet work. One center button records the time you’re physically there — including waiting for vans.
 
 ## How to use
 
-1. Open the app on your phone and install it to your home screen.
-2. Tap the center clock: **IN** starts tracking, **OUT** stops. Split shifts just mean punching again.
+1. Install on your phone home screen.
+2. Tap **IN** when you arrive / go on duty (waiting for vans still counts). Tap **OUT** when you’re done.
 3. Share **today** or the **full week** with your manager when you’re near ~40 hours.
 4. Previous weeks auto-delete on the **next Wednesday**.
 

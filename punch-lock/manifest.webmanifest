@@ -1,7 +1,7 @@
 {
   "name": "Punch Lock",
   "short_name": "Punch Lock",
-  "description": "Lock your punches and track split-shift hours on your phone.",
+  "description": "On-duty clock for DSP fleet — records real hours including van wait time.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
