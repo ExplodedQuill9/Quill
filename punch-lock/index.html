@@ -11,7 +11,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta
       name="description"
-      content="Personal punch clock for split shifts. Track toward 40 hours on your phone, share with your manager, auto-clear previous weeks on Wednesday."
+      content="Personal punch clock. One center button clocks real time only — no edits after the fact."
     />
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" href="./public/icons/icon.svg" type="image/svg+xml" />
@@ -30,12 +30,14 @@
     <main class="app">
       <header class="hero">
         <p class="brand">Punch Lock</p>
-        <p class="live-clock" id="liveClock" aria-live="polite">--:--:--</p>
-        <p class="status-line" id="statusLine">Ready to punch in</p>
-        <button type="button" class="punch-btn" id="punchBtn">Punch In</button>
-        <p class="hero-note" id="heroNote">
-          Hours stay on this phone. Share with your manager when you’re near 40 for the week.
-        </p>
+        <button type="button" class="clock-btn" id="punchBtn" aria-label="Punch in">
+          <span class="clock-ring" aria-hidden="true"></span>
+          <span class="clock-face">
+            <span class="clock-action" id="clockAction">IN</span>
+            <span class="clock-time" id="liveClock">0:00:00</span>
+            <span class="clock-caption" id="statusLine">Tap to start</span>
+          </span>
+        </button>
         <p class="forty-meter" id="fortyMeter" aria-live="polite">This week: 0.00 / 40 h</p>
       </header>
 
@@ -47,7 +49,8 @@
         <ul class="segment-list" id="todaySegments"></ul>
         <div class="row-actions">
           <button type="button" class="ghost-btn" id="lockTodayBtn">Lock today</button>
-          <button type="button" class="ghost-btn" id="editLastBtn">Fix last time</button>
+          <button type="button" class="share-btn" id="shareTodayBtn">Share today</button>
+          <button type="button" class="ghost-btn" id="copyTodayBtn">Copy today</button>
         </div>
       </section>
 
@@ -70,11 +73,11 @@
         </div>
         <ul class="day-list" id="weekDays"></ul>
         <div class="row-actions">
-          <button type="button" class="share-btn" id="shareWeekBtn">Share with manager</button>
-          <button type="button" class="ghost-btn" id="copyWeekBtn">Copy text</button>
+          <button type="button" class="share-btn" id="shareWeekBtn">Share full week</button>
+          <button type="button" class="ghost-btn" id="copyWeekBtn">Copy week</button>
         </div>
         <p class="hint" id="shareHint">
-          Share when you hit ~40 hours (or are close on certain days). Opens your phone’s text/share sheet.
+          Share today or the full week — whichever your manager wants.
         </p>
       </section>
 
@@ -85,36 +88,14 @@
           <input type="text" id="workerName" maxlength="60" placeholder="Optional" autocomplete="name" />
         </label>
         <p class="hint">
-          Weeks run Sunday–Saturday. Hours stay on this phone only — free, no account.
-          Previous weeks are removed automatically on the next Wednesday.
+          Real punch times only — no edits after. Weeks run Sunday–Saturday. Hours stay on this phone.
+          Previous weeks auto-clear next Wednesday.
         </p>
         <div class="row-actions">
           <button type="button" class="ghost-btn" id="clearWeekBtn">Clear this week now</button>
         </div>
       </section>
     </main>
-
-    <dialog class="sheet" id="editDialog">
-      <form method="dialog" id="editForm" class="sheet-body">
-        <h3>Fix punch time</h3>
-        <label class="field">
-          <span>Date</span>
-          <input type="date" id="editDate" required />
-        </label>
-        <label class="field">
-          <span>In</span>
-          <input type="time" id="editIn" required />
-        </label>
-        <label class="field">
-          <span>Out (blank if still open)</span>
-          <input type="time" id="editOut" />
-        </label>
-        <div class="row-actions">
-          <button type="submit" class="share-btn" value="save">Save</button>
-          <button type="button" class="ghost-btn" id="cancelEditBtn">Cancel</button>
-        </div>
-      </form>
-    </dialog>
 
     <div class="snackbar" id="snackbar" role="status" aria-live="polite" hidden></div>
 

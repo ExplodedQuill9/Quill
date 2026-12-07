@@ -10,12 +10,14 @@
   const els = {
     liveClock: document.getElementById("liveClock"),
     statusLine: document.getElementById("statusLine"),
+    clockAction: document.getElementById("clockAction"),
     punchBtn: document.getElementById("punchBtn"),
     fortyMeter: document.getElementById("fortyMeter"),
     todayTotal: document.getElementById("todayTotal"),
     todaySegments: document.getElementById("todaySegments"),
     lockTodayBtn: document.getElementById("lockTodayBtn"),
-    editLastBtn: document.getElementById("editLastBtn"),
+    shareTodayBtn: document.getElementById("shareTodayBtn"),
+    copyTodayBtn: document.getElementById("copyTodayBtn"),
     weekRange: document.getElementById("weekRange"),
     weekTotal: document.getElementById("weekTotal"),
     weekProgress: document.getElementById("weekProgress"),
@@ -27,12 +29,6 @@
     nextWeekBtn: document.getElementById("nextWeekBtn"),
     workerName: document.getElementById("workerName"),
     clearWeekBtn: document.getElementById("clearWeekBtn"),
-    editDialog: document.getElementById("editDialog"),
-    editForm: document.getElementById("editForm"),
-    editDate: document.getElementById("editDate"),
-    editIn: document.getElementById("editIn"),
-    editOut: document.getElementById("editOut"),
-    cancelEditBtn: document.getElementById("cancelEditBtn"),
     snackbar: document.getElementById("snackbar"),
   };
 
@@ -43,8 +39,6 @@
   let store = loadStore();
   /** Week offset from current week: 0 = this week, -1 = last week */
   let weekOffset = 0;
-  /** @type {string|null} */
-  let editingSegmentId = null;
 
   function loadStore() {
     try {
@@ -120,7 +114,6 @@
 
   function startOfWeek(date) {
     const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
-    // Sunday = 0
     d.setDate(d.getDate() - d.getDay());
     d.setHours(0, 0, 0, 0);
     return d;
@@ -161,13 +154,21 @@
     return `${hours.toFixed(2)} h`;
   }
 
-  function formatClock(date) {
+  function formatElapsed(ms) {
+    const totalSec = Math.max(0, Math.floor(ms / 1000));
+    const h = Math.floor(totalSec / 3600);
+    const m = Math.floor((totalSec % 3600) / 60);
+    const s = totalSec % 60;
+    return `${h}:${pad(m)}:${pad(s)}`;
+  }
+
+  function formatWallClock(date) {
     let h = date.getHours();
     const m = pad(date.getMinutes());
     const s = pad(date.getSeconds());
     const ampm = h >= 12 ? "PM" : "AM";
     h = h % 12 || 12;
-    return `${h}:${m}:${s} ${ampm}`;
+    return `${h}:${m}:${s}`;
   }
 
   function formatTime(ts) {
@@ -207,7 +208,6 @@
   function toast(message) {
     els.snackbar.hidden = false;
     els.snackbar.textContent = message;
-    // Force reflow so the show transition plays when messages repeat.
     void els.snackbar.offsetWidth;
     els.snackbar.classList.add("is-visible");
     clearTimeout(snackbarTimer);
@@ -223,19 +223,20 @@
 
   function tickClock() {
     const now = new Date();
-    els.liveClock.textContent = formatClock(now);
     const open = openSegment();
     if (open) {
-      const hours = msToHours(segmentDurationMs(open.seg, now.getTime()));
-      els.statusLine.textContent = `On the clock · ${hours.toFixed(2)} h this punch`;
-      els.punchBtn.textContent = "Punch Out";
+      els.liveClock.textContent = formatElapsed(segmentDurationMs(open.seg, now.getTime()));
+      els.clockAction.textContent = "OUT";
+      els.statusLine.textContent = "Tracking";
       els.punchBtn.classList.add("is-out");
+      els.punchBtn.setAttribute("aria-label", "Punch out");
     } else {
-      els.statusLine.textContent = "Ready to punch in";
-      els.punchBtn.textContent = "Punch In";
+      els.liveClock.textContent = formatWallClock(now);
+      els.clockAction.textContent = "IN";
+      els.statusLine.textContent = "Tap to start";
       els.punchBtn.classList.remove("is-out");
+      els.punchBtn.setAttribute("aria-label", "Punch in");
     }
-    // Keep live totals fresh while a punch is open.
     renderToday();
     renderWeek();
     updateFortyMeter(now.getTime());
@@ -283,15 +284,17 @@
           return `<li>
             <div class="seg-times">Punch ${i + 1}: ${formatTime(seg.inAt)} → ${formatTime(seg.outAt)}</div>
             <div>${formatHours(msToHours(segmentDurationMs(seg)))}</div>
-            <div class="seg-meta">${open ? "Open punch" : "Closed"}${day.locked ? " · Locked" : ""}</div>
+            <div class="seg-meta">${open ? "Tracking" : "Actual time"}${day.locked ? " · Locked" : ""}</div>
           </li>`;
         })
         .join("");
     }
 
     els.lockTodayBtn.textContent = day.locked ? "Unlock today" : "Lock today";
-    els.editLastBtn.disabled = day.locked || day.segments.length === 0;
     els.punchBtn.disabled = day.locked && !openSegment();
+    const hasTodayHours = day.segments.length > 0;
+    els.shareTodayBtn.disabled = !hasTodayHours;
+    els.copyTodayBtn.disabled = !hasTodayHours;
   }
 
   function currentWeekHours(now = Date.now()) {
@@ -308,18 +311,17 @@
     if (weekOffset === 0) {
       if (hours >= HOUR_GOAL) {
         els.shareHint.textContent =
-          "You hit ~40. Share this week with your manager when you’re ready.";
+          "You hit ~40. Share today or the full week — whichever your manager wants.";
       } else if (hours >= HOUR_NEAR) {
-        els.shareHint.textContent = `Close to 40 — ${remaining.toFixed(2)} h left. Share whenever it fits your days.`;
+        els.shareHint.textContent = `Close to 40 — ${remaining.toFixed(2)} h left. Share a day or the week whenever it fits.`;
       } else {
         els.shareHint.textContent =
-          "Share when you hit ~40 hours (or are close on certain days). Opens your phone’s text/share sheet.";
+          "Share today or the full week — whichever your manager wants.";
       }
     }
 
-    const pct = Math.max(0, Math.min(100, (hours / HOUR_GOAL) * 100));
     if (weekOffset === 0) {
-      els.weekProgress.style.width = `${pct}%`;
+      els.weekProgress.style.width = `${Math.max(0, Math.min(100, (hours / HOUR_GOAL) * 100))}%`;
     } else {
       const shown = msToHours(weekTotalMs(weekDates(), now));
       els.weekProgress.style.width = `${Math.max(0, Math.min(100, (shown / HOUR_GOAL) * 100))}%`;
@@ -362,6 +364,37 @@
     updateFortyMeter();
   }
 
+  function appendDayLines(lines, day, labelDate) {
+    if (!day || !day.segments.length) {
+      lines.push(`${formatDayLabel(labelDate)}: 0.00 h`);
+      return;
+    }
+    const hours = msToHours(dayTotalMs(day)).toFixed(2);
+    lines.push(`${formatDayLabel(labelDate)}: ${hours} h`);
+    day.segments.forEach((seg, i) => {
+      const segHours = msToHours(segmentDurationMs(seg)).toFixed(2);
+      lines.push(
+        `  ${i + 1}) ${formatTime(seg.inAt)} – ${formatTime(seg.outAt)} (${segHours} h)`
+      );
+    });
+  }
+
+  function buildDaySummary(key = dateKey(new Date())) {
+    const day = ensureDay(key);
+    const name = store.workerName.trim();
+    const lines = [];
+    lines.push("Punch Lock — daily hours");
+    if (name) lines.push(`Worker: ${name}`);
+    lines.push(`Day: ${formatDayLabel(parseDateKey(key))}`);
+    lines.push("");
+    appendDayLines(lines, day, parseDateKey(key));
+    lines.push("");
+    lines.push(`Total: ${msToHours(dayTotalMs(day)).toFixed(2)} hours`);
+    lines.push(`Week so far: ${currentWeekHours().toFixed(2)} / ${HOUR_GOAL} h (Sun–Sat)`);
+    lines.push("Source: personal Punch Lock log (actual punch times only)");
+    return lines.join("\n");
+  }
+
   function buildWeekSummary() {
     const dates = weekDates();
     const start = dates[0];
@@ -374,26 +407,80 @@
     lines.push("");
 
     for (const d of dates) {
-      const key = dateKey(d);
-      const day = store.days[key];
-      if (!day || !day.segments.length) {
-        lines.push(`${formatDayLabel(d)}: 0.00 h`);
-        continue;
-      }
-      const hours = msToHours(dayTotalMs(day)).toFixed(2);
-      lines.push(`${formatDayLabel(d)}: ${hours} h`);
-      day.segments.forEach((seg, i) => {
-        const segHours = msToHours(segmentDurationMs(seg)).toFixed(2);
-        lines.push(
-          `  ${i + 1}) ${formatTime(seg.inAt)} – ${formatTime(seg.outAt)} (${segHours} h)`
-        );
-      });
+      appendDayLines(lines, store.days[dateKey(d)], d);
     }
 
     lines.push("");
     lines.push(`Total: ${msToHours(weekTotalMs(dates)).toFixed(2)} hours`);
-    lines.push("Source: personal Punch Lock log (not company clock)");
+    lines.push("Source: personal Punch Lock log (actual punch times only)");
     return lines.join("\n");
+  }
+
+  async function shareText(title, text, successMessage) {
+    try {
+      if (navigator.share) {
+        await navigator.share({ title, text });
+        toast(successMessage);
+        return true;
+      }
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+        toast("Share isn’t available here, so the text was copied. Paste it into a message.");
+        return true;
+      }
+      prompt("Copy this summary:", text);
+      return true;
+    } catch (err) {
+      if (err && err.name === "AbortError") return false;
+      try {
+        await navigator.clipboard.writeText(text);
+        toast("Share canceled or failed. Text was copied instead.");
+        return true;
+      } catch {
+        toast("Could not share. Use Copy, then paste into a message.");
+        return false;
+      }
+    }
+  }
+
+  async function shareToday() {
+    const todayKey = dateKey(new Date());
+    const day = ensureDay(todayKey);
+    if (!day.segments.length) {
+      toast("No punches today to share.");
+      return;
+    }
+    const open = openSegment();
+    if (open && open.day.date === todayKey) {
+      toast("Punch out first so today’s total is complete.");
+      return;
+    }
+
+    const ok = await shareText(
+      "Punch Lock daily hours",
+      buildDaySummary(todayKey),
+      "Shared today’s hours."
+    );
+    if (!ok) return;
+    day.shared = true;
+    saveStore();
+    renderAll();
+  }
+
+  async function copyToday() {
+    const todayKey = dateKey(new Date());
+    const day = ensureDay(todayKey);
+    if (!day.segments.length) {
+      toast("No punches today to copy.");
+      return;
+    }
+    const text = buildDaySummary(todayKey);
+    try {
+      await navigator.clipboard.writeText(text);
+      toast("Today’s hours copied. Paste into a text to your manager.");
+    } catch {
+      prompt("Copy today’s summary:", text);
+    }
   }
 
   async function shareWeek() {
@@ -405,28 +492,12 @@
       return;
     }
 
-    const text = buildWeekSummary();
-    const title = "Punch Lock weekly hours";
-
-    try {
-      if (navigator.share) {
-        await navigator.share({ title, text });
-      } else if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(text);
-        toast("Share isn’t available here, so the week text was copied. Paste it into a text to your manager.");
-      } else {
-        prompt("Copy this week summary:", text);
-      }
-    } catch (err) {
-      if (err && err.name === "AbortError") return;
-      try {
-        await navigator.clipboard.writeText(text);
-        toast("Share canceled or failed. Week text was copied instead.");
-      } catch {
-        toast("Could not share. Use Copy text, then paste into a message.");
-        return;
-      }
-    }
+    const ok = await shareText(
+      "Punch Lock weekly hours",
+      buildWeekSummary(),
+      "Shared the full week. It stays until next Wednesday, then auto-clears."
+    );
+    if (!ok) return;
 
     for (const d of dates) {
       const day = store.days[dateKey(d)];
@@ -434,7 +505,6 @@
     }
     saveStore();
     renderWeek();
-    toast("Shared. This week stays until next Wednesday, then it auto-clears.");
   }
 
   async function copyWeek() {
@@ -474,80 +544,6 @@
     toast(day.locked ? "Today is locked." : "Today is unlocked.");
   }
 
-  function openEditLast() {
-    const day = ensureDay(dateKey(new Date()));
-    if (day.locked || !day.segments.length) return;
-    const seg = day.segments[day.segments.length - 1];
-    editingSegmentId = seg.id;
-    const inDate = new Date(seg.inAt);
-    els.editDate.value = dateKey(inDate);
-    els.editIn.value = `${pad(inDate.getHours())}:${pad(inDate.getMinutes())}`;
-    if (seg.outAt != null) {
-      const outDate = new Date(seg.outAt);
-      els.editOut.value = `${pad(outDate.getHours())}:${pad(outDate.getMinutes())}`;
-    } else {
-      els.editOut.value = "";
-    }
-    els.editDialog.showModal();
-  }
-
-  function combineDateAndTime(dateStr, timeStr) {
-    const [y, m, d] = dateStr.split("-").map(Number);
-    const [hh, mm] = timeStr.split(":").map(Number);
-    return new Date(y, m - 1, d, hh, mm, 0, 0).getTime();
-  }
-
-  function saveEdit(event) {
-    event.preventDefault();
-    if (!editingSegmentId) return;
-
-    const todayKey = dateKey(new Date());
-    const day = ensureDay(todayKey);
-    if (day.locked) {
-      els.editDialog.close();
-      return;
-    }
-
-    const seg = day.segments.find((s) => s.id === editingSegmentId);
-    if (!seg) {
-      els.editDialog.close();
-      return;
-    }
-
-    const inAt = combineDateAndTime(els.editDate.value, els.editIn.value);
-    const outRaw = els.editOut.value;
-    const outAt = outRaw ? combineDateAndTime(els.editDate.value, outRaw) : null;
-
-    if (outAt != null && outAt < inAt) {
-      toast("Out time can’t be before in time.");
-      return;
-    }
-
-    // If the date changed, move the segment.
-    const newKey = els.editDate.value;
-    if (newKey !== todayKey) {
-      day.segments = day.segments.filter((s) => s.id !== seg.id);
-      if (!day.segments.length) delete store.days[todayKey];
-      const target = ensureDay(newKey);
-      if (target.locked) {
-        toast("That day is locked.");
-        return;
-      }
-      target.segments.push({ id: seg.id, inAt, outAt });
-      target.shared = false;
-    } else {
-      seg.inAt = inAt;
-      seg.outAt = outAt;
-      day.shared = false;
-    }
-
-    saveStore();
-    editingSegmentId = null;
-    els.editDialog.close();
-    renderAll();
-    toast("Punch time updated.");
-  }
-
   function renderAll() {
     els.workerName.value = store.workerName;
     renderToday();
@@ -558,7 +554,12 @@
 
   els.punchBtn.addEventListener("click", punch);
   els.lockTodayBtn.addEventListener("click", toggleLockToday);
-  els.editLastBtn.addEventListener("click", openEditLast);
+  els.shareTodayBtn.addEventListener("click", () => {
+    shareToday().catch(() => toast("Could not share today."));
+  });
+  els.copyTodayBtn.addEventListener("click", () => {
+    copyToday().catch(() => toast("Could not copy today."));
+  });
   els.shareWeekBtn.addEventListener("click", () => {
     shareWeek().catch(() => toast("Could not share that week."));
   });
@@ -578,16 +579,9 @@
     saveStore();
   });
   els.clearWeekBtn.addEventListener("click", () => clearCurrentWeek(true));
-  els.cancelEditBtn.addEventListener("click", () => {
-    editingSegmentId = null;
-    els.editDialog.close();
-  });
-  els.editForm.addEventListener("submit", saveEdit);
 
   if ("serviceWorker" in navigator) {
-    navigator.serviceWorker.register("./sw.js").catch(() => {
-      // Offline install is best-effort.
-    });
+    navigator.serviceWorker.register("./sw.js").catch(() => {});
   }
 
   purgeExpiredWeeks();
