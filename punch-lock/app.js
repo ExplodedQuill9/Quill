@@ -39,6 +39,8 @@
   let store = loadStore();
   /** Week offset from current week: 0 = this week, -1 = last week */
   let weekOffset = 0;
+  /** Prevent double-tap from flipping IN→OUT in one press */
+  let lastPunchAt = 0;
 
   function loadStore() {
     try {
@@ -221,28 +223,44 @@
     }, 2200);
   }
 
-  function tickClock() {
-    const now = new Date();
+  function syncClockButton(now = new Date()) {
     const open = openSegment();
     if (open) {
+      // Only OUT is available until they tap again.
       els.liveClock.textContent = formatElapsed(segmentDurationMs(open.seg, now.getTime()));
       els.clockAction.textContent = "OUT";
-      els.statusLine.textContent = "On duty · wait counts";
+      els.statusLine.textContent = "Tap OUT to stop";
       els.punchBtn.classList.add("is-out");
-      els.punchBtn.setAttribute("aria-label", "Punch out");
+      els.punchBtn.setAttribute("aria-label", "Out");
     } else {
+      // Only IN is available until they tap again.
       els.liveClock.textContent = formatWallClock(now);
       els.clockAction.textContent = "IN";
-      els.statusLine.textContent = "Tap when you arrive";
+      els.statusLine.textContent = "Tap IN to start";
       els.punchBtn.classList.remove("is-out");
-      els.punchBtn.setAttribute("aria-label", "Punch in");
+      els.punchBtn.setAttribute("aria-label", "In");
     }
-    renderToday();
-    renderWeek();
-    updateFortyMeter(now.getTime());
+  }
+
+  function tickClock() {
+    const now = new Date();
+    syncClockButton(now);
+    if (openSegment()) {
+      updateFortyMeter(now.getTime());
+      // Keep today's open punch hours live without rebuilding the whole page.
+      const day = ensureDay(dateKey(now));
+      els.todayTotal.textContent = formatHours(msToHours(dayTotalMs(day, now.getTime())));
+      if (weekOffset === 0) {
+        els.weekTotal.textContent = `${currentWeekHours(now.getTime()).toFixed(2)} hours`;
+      }
+    }
   }
 
   function punch() {
+    const now = Date.now();
+    if (now - lastPunchAt < 700) return;
+    lastPunchAt = now;
+
     const todayKey = dateKey(new Date());
     const day = ensureDay(todayKey);
     if (day.locked) {
@@ -252,22 +270,24 @@
 
     const open = openSegment();
     if (open) {
+      // Currently IN → this tap is OUT only.
       if (open.day.locked) {
         toast("That open punch belongs to a locked day.");
         return;
       }
-      open.seg.outAt = Date.now();
+      open.seg.outAt = now;
       saveStore();
-      toast(`Punched out at ${formatTime(open.seg.outAt)}.`);
+      toast(`OUT at ${formatTime(open.seg.outAt)}. Next tap is IN.`);
     } else {
+      // Currently OUT → this tap is IN only.
       const punchNumber = day.segments.length + 1;
-      day.segments.push({ id: uid(), inAt: Date.now(), outAt: null });
+      day.segments.push({ id: uid(), inAt: now, outAt: null });
       day.shared = false;
       saveStore();
       toast(
         punchNumber === 1
-          ? `Punched in at ${formatTime(Date.now())}.`
-          : `Punch ${punchNumber} started at ${formatTime(Date.now())} (split / call-in).`
+          ? `IN at ${formatTime(now)}. Next tap is OUT.`
+          : `IN #${punchNumber} at ${formatTime(now)}. Next tap is OUT.`
       );
     }
     renderAll();
@@ -581,7 +601,7 @@
     renderToday();
     renderWeek();
     updateFortyMeter();
-    tickClock();
+    syncClockButton();
   }
 
   els.punchBtn.addEventListener("click", punch);

@@ -1,4 +1,4 @@
-const CACHE = "punch-lock-v7";
+const CACHE = "punch-lock-v8";
 const ASSETS = [
   "./",
   "./index.html",
