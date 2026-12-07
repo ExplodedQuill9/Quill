@@ -2,3 +2,6 @@ cosign.key
 _build_*
 output
 _build-*/**
+punch-lock/node_modules/
+punch-lock/public/
+punch-lock/dist/
