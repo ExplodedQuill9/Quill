@@ -5,7 +5,7 @@ Simple on-duty clock for Amazon DSP fleet work. One center button records the ti
 ## How to use
 
 1. Install on your phone home screen.
-2. Tap **IN** when you arrive / go on duty (waiting for vans still counts). Tap **OUT** when you’re done.
+2. Tap **IN** when you arrive / go on duty (waiting for vans still counts). Tap **OUT** when you’re done. Do this again for split shifts or mid-day call-ins (stuck vehicle, etc.) — every block is a separate punch.
 3. Share **today** or the **full week** with your manager when you’re near ~40 hours.
 4. Previous weeks auto-delete on the **next Wednesday**.
 

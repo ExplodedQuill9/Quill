@@ -260,12 +260,24 @@
       saveStore();
       toast(`Punched out at ${formatTime(open.seg.outAt)}.`);
     } else {
+      const punchNumber = day.segments.length + 1;
       day.segments.push({ id: uid(), inAt: Date.now(), outAt: null });
       day.shared = false;
       saveStore();
-      toast(`Punched in at ${formatTime(Date.now())}.`);
+      toast(
+        punchNumber === 1
+          ? `Punched in at ${formatTime(Date.now())}.`
+          : `Punch ${punchNumber} started at ${formatTime(Date.now())} (split / call-in).`
+      );
     }
     renderAll();
+  }
+
+  function formatGap(ms) {
+    const hours = msToHours(ms);
+    if (hours >= 1) return `${hours.toFixed(2)} h off duty`;
+    const mins = Math.max(1, Math.round(ms / 60000));
+    return `${mins} min off duty`;
   }
 
   function renderToday() {
@@ -278,16 +290,35 @@
     if (!day.segments.length) {
       els.todaySegments.innerHTML = `<li class="empty">No punches yet today.</li>`;
     } else {
-      els.todaySegments.innerHTML = day.segments
-        .map((seg, i) => {
-          const open = seg.outAt == null;
-          return `<li>
-            <div class="seg-times">Punch ${i + 1}: ${formatTime(seg.inAt)} → ${formatTime(seg.outAt)}</div>
-            <div>${formatHours(msToHours(segmentDurationMs(seg)))}</div>
-            <div class="seg-meta">${open ? "On duty now" : "On-duty time"}${day.locked ? " · Locked" : ""}</div>
-          </li>`;
-        })
-        .join("");
+      const items = [];
+      day.segments.forEach((seg, i) => {
+        if (i > 0) {
+          const prev = day.segments[i - 1];
+          if (prev.outAt != null) {
+            const gap = seg.inAt - prev.outAt;
+            if (gap > 0) {
+              items.push(`<li class="gap-row">
+                <div class="seg-times">Between punches</div>
+                <div>${formatGap(gap)}</div>
+                <div class="seg-meta">Off duty · not counted</div>
+              </li>`);
+            }
+          }
+        }
+        const open = seg.outAt == null;
+        const label =
+          day.segments.length === 1
+            ? "Punch"
+            : i === 0
+              ? `Punch ${i + 1}`
+              : `Punch ${i + 1} · call-in / split`;
+        items.push(`<li>
+          <div class="seg-times">${label}: ${formatTime(seg.inAt)} → ${formatTime(seg.outAt)}</div>
+          <div>${formatHours(msToHours(segmentDurationMs(seg)))}</div>
+          <div class="seg-meta">${open ? "On duty now" : "On-duty time"}${day.locked ? " · Locked" : ""}</div>
+        </li>`);
+      });
+      els.todaySegments.innerHTML = items.join("");
     }
 
     els.lockTodayBtn.textContent = day.locked ? "Unlock today" : "Lock today";
@@ -373,8 +404,9 @@
     lines.push(`${formatDayLabel(labelDate)}: ${hours} h`);
     day.segments.forEach((seg, i) => {
       const segHours = msToHours(segmentDurationMs(seg)).toFixed(2);
+      const tag = i === 0 ? "" : " [split/call-in]";
       lines.push(
-        `  ${i + 1}) ${formatTime(seg.inAt)} – ${formatTime(seg.outAt)} (${segHours} h)`
+        `  ${i + 1}) ${formatTime(seg.inAt)} – ${formatTime(seg.outAt)} (${segHours} h)${tag}`
       );
     });
   }

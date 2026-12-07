@@ -323,6 +323,16 @@ select {
   color: rgba(16, 42, 46, 0.62);
 }
 
+.gap-row {
+  opacity: 0.72;
+}
+
+.gap-row .seg-times,
+.gap-row .seg-meta {
+  font-weight: 500;
+  font-style: italic;
+}
+
 .empty {
   margin: 12px 0 0;
   color: rgba(16, 42, 46, 0.62);
