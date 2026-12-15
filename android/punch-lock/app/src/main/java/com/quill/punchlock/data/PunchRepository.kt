@@ -1,0 +1,98 @@
+package com.quill.punchlock.data
+
+import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.UUID
+
+class PunchRepository(context: Context) {
+    private val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    fun load(): PunchStore {
+        val raw = prefs.getString(KEY, null) ?: return PunchStore()
+        return try {
+            decode(raw)
+        } catch (_: Exception) {
+            PunchStore()
+        }
+    }
+
+    fun save(store: PunchStore) {
+        prefs.edit().putString(KEY, encode(store)).apply()
+    }
+
+    fun openSegment(store: PunchStore = load()): Pair<DayRecord, Segment>? {
+        for (day in store.days.values) {
+            for (seg in day.segments) {
+                if (seg.outAt == null) return day to seg
+            }
+        }
+        return null
+    }
+
+    fun newId(): String = "${System.currentTimeMillis().toString(36)}-${UUID.randomUUID().toString().take(6)}"
+
+    private fun encode(store: PunchStore): String {
+        val root = JSONObject()
+        root.put("workerName", store.workerName)
+        root.put("overlayEnabled", store.overlayEnabled)
+        if (store.lastPurgeNote != null) root.put("lastPurgeNote", store.lastPurgeNote)
+        val days = JSONObject()
+        for ((key, day) in store.days) {
+            val d = JSONObject()
+            d.put("date", day.date)
+            d.put("locked", day.locked)
+            d.put("shared", day.shared)
+            val segs = JSONArray()
+            for (seg in day.segments) {
+                val s = JSONObject()
+                s.put("id", seg.id)
+                s.put("inAt", seg.inAt)
+                if (seg.outAt != null) s.put("outAt", seg.outAt)
+                segs.put(s)
+            }
+            d.put("segments", segs)
+            days.put(key, d)
+        }
+        root.put("days", days)
+        return root.toString()
+    }
+
+    private fun decode(raw: String): PunchStore {
+        val root = JSONObject(raw)
+        val daysJson = root.optJSONObject("days") ?: JSONObject()
+        val days = mutableMapOf<String, DayRecord>()
+        val keys = daysJson.keys()
+        while (keys.hasNext()) {
+            val key = keys.next()
+            val d = daysJson.getJSONObject(key)
+            val segsArr = d.optJSONArray("segments") ?: JSONArray()
+            val segs = mutableListOf<Segment>()
+            for (i in 0 until segsArr.length()) {
+                val s = segsArr.getJSONObject(i)
+                segs += Segment(
+                    id = s.getString("id"),
+                    inAt = s.getLong("inAt"),
+                    outAt = if (s.has("outAt") && !s.isNull("outAt")) s.getLong("outAt") else null,
+                )
+            }
+            days[key] = DayRecord(
+                date = d.optString("date", key),
+                locked = d.optBoolean("locked", false),
+                shared = d.optBoolean("shared", false),
+                segments = segs,
+            )
+        }
+        return PunchStore(
+            workerName = root.optString("workerName", ""),
+            days = days,
+            lastPurgeNote = if (root.has("lastPurgeNote")) root.optString("lastPurgeNote") else null,
+            overlayEnabled = root.optBoolean("overlayEnabled", true),
+        )
+    }
+
+    companion object {
+        private const val PREFS = "punch_lock_v1"
+        private const val KEY = "store"
+    }
+}
