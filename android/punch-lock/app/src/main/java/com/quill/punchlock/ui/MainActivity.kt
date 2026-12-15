@@ -75,12 +75,19 @@ class MainActivity : AppCompatActivity() {
         }
         binding.overlaySwitch.setOnCheckedChangeListener { _, checked ->
             PunchLockApp.instance.controller.setOverlayEnabled(checked)
-            if (checked) ensureOverlay() else stopOverlay()
+            if (checked) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) {
+                    maybePromptOverlay()
+                } else {
+                    ensureOverlay()
+                }
+            } else {
+                stopOverlay()
+            }
         }
 
         requestNotifIfNeeded()
         renderAll()
-        maybePromptOverlay()
     }
 
     override fun onStart() {
