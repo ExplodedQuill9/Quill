@@ -121,15 +121,18 @@ jobs:
           force-avd-creation: true
           disable-animations: true
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
-          script: |
-            set -euo pipefail
-            cd android/punch-lock
-            ./gradlew --no-daemon connectedDebugAndroidTest --stacktrace
-            adb install -r app/build/outputs/apk/debug/app-debug.apk
-            adb shell am start -n com.quill.punchlock.debug/com.quill.punchlock.ui.MainActivity
-            sleep 3
-            adb shell dumpsys activity activities | grep -E 'com.quill.punchlock' || true
-            echo "EMULATOR_INSTALL_OK"
+          # android-emulator-runner executes each script line in a fresh shell,
+          # so keep the whole smoke flow in one bash -lc invocation.
+          script: >
+            bash -lc 'set -euo pipefail;
+            cd "$GITHUB_WORKSPACE/android/punch-lock";
+            chmod +x gradlew;
+            ./gradlew --no-daemon connectedDebugAndroidTest --stacktrace;
+            adb install -r app/build/outputs/apk/debug/app-debug.apk;
+            adb shell am start -n com.quill.punchlock.debug/com.quill.punchlock.ui.MainActivity;
+            sleep 3;
+            adb shell dumpsys activity activities | grep -E "com.quill.punchlock" || true;
+            echo EMULATOR_INSTALL_OK'
 
       - name: Upload debug APK
         if: always()
