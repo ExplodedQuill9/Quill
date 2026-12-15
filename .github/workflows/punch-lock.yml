@@ -18,11 +18,13 @@ permissions:
   contents: write
 
 concurrency:
-  group: punch-lock-${{ github.ref }}
+  group: punch-lock-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 env:
   WORKING_DIR: android/punch-lock
+  ANDROID_HOME: /usr/local/lib/android/sdk
+  ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
 
 jobs:
   unit-test:
@@ -41,13 +43,18 @@ jobs:
           cache: gradle
           cache-dependency-path: android/punch-lock/**/*.gradle*
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install platform + build-tools
+      - name: Accept licenses + install SDK packages
         run: |
-          sdkmanager "platforms;android-35" "build-tools;35.0.0"
-          yes | sdkmanager --licenses >/dev/null || true
+          set -euo pipefail
+          mkdir -p "$ANDROID_HOME/licenses"
+          printf '%s\n' \
+            "24333f8a63b6825ea9c5514f83c2829b004d1fee" \
+            "d56f5187479451bea5f561b15e5d5e2d0d18b5a9" \
+            "84831b9409646a918e30573bab4c9c91346d8abd" > "$ANDROID_HOME/licenses/android-sdk-license"
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | head -n1)"
+          test -n "$SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0" "platform-tools"
 
       - name: Grant Gradle wrapper
         run: chmod +x gradlew
@@ -90,18 +97,18 @@ jobs:
           sudo udevadm trigger --name-match=kvm
           ls -l /dev/kvm
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install emulator packages
+      - name: Accept licenses
         run: |
-          sdkmanager "platforms;android-35" "build-tools;35.0.0" "system-images;android-35;google_apis;x86_64" "emulator" "platform-tools"
-          yes | sdkmanager --licenses >/dev/null || true
+          mkdir -p "$ANDROID_HOME/licenses"
+          printf '%s\n' \
+            "24333f8a63b6825ea9c5514f83c2829b004d1fee" \
+            "d56f5187479451bea5f561b15e5d5e2d0d18b5a9" \
+            "84831b9409646a918e30573bab4c9c91346d8abd" > "$ANDROID_HOME/licenses/android-sdk-license"
 
       - name: Grant Gradle wrapper
         run: chmod +x gradlew
 
-      - name: Build debug APK for emulator install
+      - name: Build debug APK
         run: ./gradlew --no-daemon assembleDebug --stacktrace
 
       - name: Run emulator smoke + APK install
@@ -150,13 +157,18 @@ jobs:
           cache: gradle
           cache-dependency-path: android/punch-lock/**/*.gradle*
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install platform + build-tools
+      - name: Accept licenses + install SDK packages
         run: |
-          sdkmanager "platforms;android-35" "build-tools;35.0.0"
-          yes | sdkmanager --licenses >/dev/null || true
+          set -euo pipefail
+          mkdir -p "$ANDROID_HOME/licenses"
+          printf '%s\n' \
+            "24333f8a63b6825ea9c5514f83c2829b004d1fee" \
+            "d56f5187479451bea5f561b15e5d5e2d0d18b5a9" \
+            "84831b9409646a918e30573bab4c9c91346d8abd" > "$ANDROID_HOME/licenses/android-sdk-license"
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | head -n1)"
+          test -n "$SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0" "platform-tools"
 
       - name: Grant Gradle wrapper
         run: chmod +x gradlew
@@ -203,7 +215,7 @@ jobs:
         run: |
           ./gradlew --no-daemon assembleRelease --stacktrace
           test -f app/build/outputs/apk/release/app-release.apk
-          APKSIGNER="$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}" -name apksigner | head -n1)"
+          APKSIGNER="$(find "$ANDROID_HOME" -name apksigner -type f | head -n1)"
           "$APKSIGNER" verify --verbose app/build/outputs/apk/release/app-release.apk
           cp app/build/outputs/apk/release/app-release.apk punch-lock-1.0.0.apk
           ls -lh punch-lock-1.0.0.apk
