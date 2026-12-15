@@ -31,6 +31,7 @@ class MainActivity : AppCompatActivity() {
     private val handler = Handler(Looper.getMainLooper())
     private var weekOffset = 0
     private var lastPunchAt = 0L
+    private var suppressOverlaySwitchCallback = false
 
     private val notifPermission = registerForActivityResult(
         ActivityResultContracts.RequestPermission(),
@@ -74,6 +75,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
         binding.overlaySwitch.setOnCheckedChangeListener { _, checked ->
+            if (suppressOverlaySwitchCallback) return@setOnCheckedChangeListener
             PunchLockApp.instance.controller.setOverlayEnabled(checked)
             if (checked) {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) {
@@ -193,7 +195,9 @@ class MainActivity : AppCompatActivity() {
         val ctrl = PunchLockApp.instance.controller
         val store = ctrl.purgeExpired()
         binding.workerName.setText(store.workerName)
+        suppressOverlaySwitchCallback = true
         binding.overlaySwitch.isChecked = store.overlayEnabled
+        suppressOverlaySwitchCallback = false
         renderClockOnly()
         renderToday(store)
         renderWeek()
