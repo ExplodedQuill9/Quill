@@ -33,7 +33,8 @@ class MainActivitySmokeTest {
     @Test
     fun showsBrandAndInButton() {
         onView(withText("PUNCH LOCK")).check(matches(isDisplayed()))
-        onView(withId(R.id.clockAction)).check(matches(withText("IN")))
+        // 1.0.1 one-time correction leaves Dec 16 punched in since 4:05 PM, so the button shows OUT.
+        onView(withId(R.id.clockAction)).check(matches(withText("OUT")))
         onView(withId(R.id.punchBtn)).check(matches(isDisplayed()))
     }
 }
