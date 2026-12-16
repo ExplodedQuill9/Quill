@@ -223,9 +223,11 @@ jobs:
       - name: Assemble signed release
         env:
           SIGNING_STORE_FILE: ${{ env.SIGNING_STORE_FILE }}
-          SIGNING_STORE_PASSWORD: ${{ env.SIGNING_STORE_PASSWORD }}
-          SIGNING_KEY_ALIAS: ${{ env.SIGNING_KEY_ALIAS }}
-          SIGNING_KEY_PASSWORD: ${{ env.SIGNING_KEY_PASSWORD }}
+          # Secrets are not copied into GITHUB_ENV by the prepare step, so read them directly
+          # (falling back to the ephemeral values the prepare step exports).
+          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD || env.SIGNING_STORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS || env.SIGNING_KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD || env.SIGNING_KEY_PASSWORD }}
         run: |
           ./gradlew --no-daemon assembleRelease --stacktrace
           test -f app/build/outputs/apk/release/app-release.apk
