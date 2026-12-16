@@ -26,22 +26,6 @@ class TimeMathTest {
     }
 
     @Test
-    fun keepPreviousWeekThroughTuesdayOnly() {
-        val tue = Calendar.getInstance().apply {
-            set(2026, Calendar.DECEMBER, 15, 10, 0, 0) // Tue
-        }
-        val wed = Calendar.getInstance().apply {
-            set(2026, Calendar.DECEMBER, 16, 10, 0, 0) // Wed
-        }
-        val keepTue = TimeMath.keepFrom(tue)
-        val keepWed = TimeMath.keepFrom(wed)
-        // Prev week starts Dec 6
-        assertEquals(6, keepTue.get(Calendar.DAY_OF_MONTH))
-        // From Wed, only current week (Dec 13)
-        assertEquals(13, keepWed.get(Calendar.DAY_OF_MONTH))
-    }
-
-    @Test
     fun openSegmentDurationCountsWaitTime() {
         val seg = Segment(id = "1", inAt = 0L, outAt = 3_600_000L)
         assertEquals(1.0, TimeMath.msToHours(TimeMath.segmentDurationMs(seg, 3_600_000L)), 0.001)

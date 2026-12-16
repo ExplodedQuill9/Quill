@@ -89,6 +89,19 @@ class PunchRepository(context: Context) {
             days.put(key, d)
         }
         root.put("days", days)
+        val expenses = JSONArray()
+        for (e in store.expenses) {
+            val o = JSONObject()
+            o.put("id", e.id)
+            o.put("date", e.date)
+            o.put("description", e.description)
+            o.put("miles", e.miles)
+            o.put("rate", e.rate)
+            o.put("amount", e.amount)
+            if (e.note != null) o.put("note", e.note)
+            expenses.put(o)
+        }
+        root.put("expenses", expenses)
         return root.toString()
     }
 
@@ -117,9 +130,24 @@ class PunchRepository(context: Context) {
                 segments = segs,
             )
         }
+        val expenses = mutableListOf<Expense>()
+        val expArr = root.optJSONArray("expenses") ?: JSONArray()
+        for (i in 0 until expArr.length()) {
+            val o = expArr.getJSONObject(i)
+            expenses += Expense(
+                id = o.optString("id", "expense-$i"),
+                date = o.optString("date", ""),
+                description = o.optString("description", ""),
+                miles = o.optDouble("miles", 0.0),
+                rate = o.optDouble("rate", 0.0),
+                amount = o.optDouble("amount", 0.0),
+                note = if (o.has("note") && !o.isNull("note")) o.optString("note") else null,
+            )
+        }
         return PunchStore(
             workerName = root.optString("workerName", ""),
             days = days,
+            expenses = expenses,
             lastPurgeNote = if (root.has("lastPurgeNote")) root.optString("lastPurgeNote") else null,
             overlayEnabled = root.optBoolean("overlayEnabled", true),
         )

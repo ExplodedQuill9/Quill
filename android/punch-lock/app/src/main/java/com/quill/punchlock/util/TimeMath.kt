@@ -24,7 +24,7 @@ object TimeMath {
         }
     }
 
-    /** Sunday start (weekStartsOn = 0). */
+
     fun startOfWeek(cal: Calendar = Calendar.getInstance()): Calendar {
         val d = cal.clone() as Calendar
         d.set(Calendar.HOUR_OF_DAY, 0)
@@ -85,27 +85,5 @@ object TimeMath {
     fun formatDayLabel(cal: Calendar): String {
         val fmt = java.text.SimpleDateFormat("EEE, MMM d", Locale.US)
         return fmt.format(cal.time)
-    }
-
-    fun formatGap(ms: Long): String {
-        val hours = msToHours(ms)
-        if (hours >= 1) return String.format(Locale.US, "%.2f h off duty", hours)
-        val mins = maxOf(1, TimeUnit.MILLISECONDS.toMinutes(ms).toInt())
-        return "$mins min off duty"
-    }
-
-    /**
-     * Keep current Sun–Sat week always.
-     * Keep previous week only through Tuesday.
-     * From Wednesday on, previous week is deleted.
-     */
-    fun keepFrom(now: Calendar = Calendar.getInstance()): Calendar {
-        val thisWeekStart = startOfWeek(now)
-        val dow = now.get(Calendar.DAY_OF_WEEK) // Sun=1 ... Wed=4
-        return if (dow >= Calendar.WEDNESDAY) {
-            thisWeekStart
-        } else {
-            (thisWeekStart.clone() as Calendar).apply { add(Calendar.DAY_OF_MONTH, -7) }
-        }
     }
 }

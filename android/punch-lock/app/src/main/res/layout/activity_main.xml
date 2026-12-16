@@ -150,18 +150,12 @@
                 <Button
                     android:id="@+id/lockTodayBtn"
                     style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                    android:layout_width="0dp"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:text="@string/lock_today" />
 
-                <Button
-                    android:id="@+id/shareTodayBtn"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="8dp"
-                    android:layout_weight="1"
-                    android:text="@string/share_today" />
+
             </LinearLayout>
         </LinearLayout>
 
@@ -183,7 +177,7 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="@string/this_week"
+                    android:text="@string/history"
                     android:textAllCaps="true"
                     android:textColor="@color/ink"
                     android:textSize="20sp"
@@ -239,96 +233,27 @@
                 android:layout_marginTop="10dp"
                 android:orientation="vertical" />
 
-            <Button
-                android:id="@+id/shareWeekBtn"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:text="@string/share_week" />
-
-            <TextView
-                android:id="@+id/shareHint"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:text="@string/share_hint"
-                android:textColor="@color/ink_muted"
-                android:textSize="13sp" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
-            android:layout_marginBottom="28dp"
-            android:background="@drawable/bg_panel"
-            android:orientation="vertical"
-            android:padding="16dp">
-
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="@string/settings"
+                android:layout_marginTop="18dp"
+                android:text="@string/expenses_title"
                 android:textAllCaps="true"
                 android:textColor="@color/ink"
                 android:textSize="20sp"
                 android:textStyle="bold" />
 
-            <EditText
-                android:id="@+id/workerName"
-                android:layout_width="match_parent"
-                android:layout_height="48dp"
-                android:layout_marginTop="10dp"
-                android:background="@drawable/bg_chip"
-                android:hint="@string/worker_name"
-                android:inputType="textPersonName"
-                android:maxLength="60"
-                android:paddingHorizontal="12dp" />
-
-            <com.google.android.material.switchmaterial.SwitchMaterial
-                android:id="@+id/overlaySwitch"
+            <LinearLayout
+                android:id="@+id/expensesList"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:text="@string/floating_bubble" />
+                android:layout_marginTop="6dp"
+                android:orientation="vertical" />
 
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:text="@string/settings_hint"
-                android:textColor="@color/ink_muted"
-                android:textSize="13sp" />
 
-            <Button
-                android:id="@+id/clearWeekBtn"
-                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:text="@string/clear_week" />
 
-            <Button
-                android:id="@+id/exportPunchesBtn"
-                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:text="@string/export_punches" />
 
-            <Button
-                android:id="@+id/shareLogsBtn"
-                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/share_logs" />
-
-            <Button
-                android:id="@+id/overlayPermissionBtn"
-                style="@style/Widget.MaterialComponents.Button.TextButton"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/grant_overlay" />
         </LinearLayout>
+
     </LinearLayout>
 </ScrollView>

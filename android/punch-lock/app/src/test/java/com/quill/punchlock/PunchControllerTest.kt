@@ -65,33 +65,27 @@ class PunchControllerTest {
     }
 
     @Test
-    fun weekSummaryIncludesSplitTag() {
+    fun historyKeepsEveryWeekPermanentlyAndHasNoClearPath() {
         val c = controller()
-        c.punch(); clock += 10_000; c.punch()
-        clock += 5_000
-        c.punch(); clock += 10_000; c.punch()
-        val text = c.buildWeekSummary(store, 0)
-        assertTrue(text.contains("[split/call-in]"))
-        assertTrue(text.contains("Sun–Sat") || text.contains("Sun-Sat") || text.contains("(Sun–Sat)"))
-    }
-
-    @Test
-    fun daySummaryIncludesWorkerAndVanWaitNote() {
-        val c = controller()
-        c.setWorkerName("Jake")
-        c.punch(); clock += 3_600_000; c.punch()
-        val text = c.buildDaySummary(store)
-        assertTrue(text.contains("Worker: Jake"))
-        assertTrue(text.contains("van wait"))
-        assertTrue(text.contains("1.00"))
-    }
-
-    @Test
-    fun clearWeekRemovesOnlyThatWeek() {
-        val c = controller()
-        c.punch(); clock += 1_000; c.punch()
-        assertTrue(store.days.isNotEmpty())
-        c.clearWeek(0)
-        assertTrue(store.days.isEmpty())
+        // Stored history from three different weeks (punch() always dates to the real today).
+        val base = 1_766_000_000_000L
+        val days = (0..2).associate { w ->
+            val t = base + w * 7L * 24 * 3_600_000
+            val key = TimeMath.dateKey(java.util.Calendar.getInstance().apply { timeInMillis = t })
+            key to com.quill.punchlock.data.DayRecord(key, segments = listOf(com.quill.punchlock.data.Segment("s$w", t, t + 3_600_000)))
+        }
+        store = store.copy(days = days)
+        clock = base + 2 * 7L * 24 * 3_600_000
+        assertEquals(3, store.days.size)
+        // Browsing back by week still finds the older weeks with their hours.
+        val now = java.util.Calendar.getInstance().apply { timeInMillis = clock }
+        var found = 0
+        for (off in -6..0) {
+            val keys = TimeMath.weekDates(off, now).map { TimeMath.dateKey(it) }
+            if (store.days.keys.any { it in keys }) found++
+        }
+        assertEquals(3, found)
+        val names = PunchController::class.java.methods.map { it.name.lowercase() }
+        assertTrue("no clear/purge/delete path", names.none { it.contains("clear") || it.contains("purge") || it.contains("delete") || it.contains("remove") })
     }
 }

@@ -32,7 +32,7 @@ class PunchController(
     }
 
     fun punch(): PunchResult {
-        var store = purgeExpired(load())
+        var store = load()
         val todayKey = TimeMath.dateKey()
         store = ensureDay(store, todayKey)
         val day = store.days.getValue(todayKey)
@@ -87,112 +87,10 @@ class PunchController(
         )
     }
 
-    fun setWorkerName(name: String): PunchStore {
-        val store = load().copy(workerName = name.trim())
-        save(store)
-        return store
-    }
-
-    fun setOverlayEnabled(enabled: Boolean): PunchStore {
-        val store = load().copy(overlayEnabled = enabled)
-        save(store)
-        return store
-    }
-
-    fun markDaysShared(dateKeys: List<String>): PunchStore {
-        var store = load()
-        val days = store.days.toMutableMap()
-        for (key in dateKeys) {
-            val day = days[key] ?: continue
-            if (day.segments.isNotEmpty()) {
-                days[key] = day.copy(shared = true)
-            }
-        }
-        store = store.copy(days = days)
-        save(store)
-        return store
-    }
-
-    fun clearWeek(offset: Int = 0): PunchStore {
-        var store = load()
-        val days = store.days.toMutableMap()
-        for (cal in TimeMath.weekDates(offset)) {
-            days.remove(TimeMath.dateKey(cal))
-        }
-        store = store.copy(days = days)
-        save(store)
-        return store
-    }
-
-    fun purgeExpired(storeIn: PunchStore = load()): PunchStore {
-        val now = Calendar.getInstance()
-        val keep = TimeMath.keepFrom(now)
-        val keepKey = TimeMath.dateKey(keep)
-        var removed = 0
-        val days = storeIn.days.filter { (key, _) ->
-            val dayCal = TimeMath.parseDateKey(key)
-            val keepIt = !dayCal.before(keep)
-            if (!keepIt) removed++
-            keepIt
-        }
-        if (removed == 0) return storeIn
-        val noteKey = TimeMath.dateKey(TimeMath.startOfWeek(now))
-        val store = storeIn.copy(days = days, lastPurgeNote = noteKey)
-        save(store)
-        return store
-    }
-
     fun weekTotalMs(store: PunchStore, offset: Int = 0, now: Long = nowMs()): Long {
         return TimeMath.weekDates(offset).sumOf { cal ->
             val day = store.days[TimeMath.dateKey(cal)]
             if (day != null) TimeMath.dayTotalMs(day, now) else 0L
-        }
-    }
-
-    fun buildDaySummary(store: PunchStore, key: String = TimeMath.dateKey()): String {
-        val day = store.days[key] ?: DayRecord(date = key)
-        val lines = mutableListOf<String>()
-        lines += "Punch Lock — daily hours"
-        if (store.workerName.isNotBlank()) lines += "Worker: ${store.workerName}"
-        lines += "Day: ${TimeMath.formatDayLabel(TimeMath.parseDateKey(key))}"
-        lines += ""
-        appendDayLines(lines, day, TimeMath.parseDateKey(key))
-        lines += ""
-        lines += "Total: ${"%.2f".format(TimeMath.msToHours(TimeMath.dayTotalMs(day)))} hours"
-        val weekHours = TimeMath.msToHours(weekTotalMs(store, 0))
-        lines += "Week so far: ${"%.2f".format(weekHours)} / ${TimeMath.HOUR_GOAL} h (Sun–Sat)"
-        lines += "Source: Punch Lock on-duty log (includes van wait time)"
-        return lines.joinToString("\n")
-    }
-
-    fun buildWeekSummary(store: PunchStore, offset: Int = 0): String {
-        val dates = TimeMath.weekDates(offset)
-        val lines = mutableListOf<String>()
-        lines += "Punch Lock — weekly hours"
-        if (store.workerName.isNotBlank()) lines += "Worker: ${store.workerName}"
-        lines += "Week: ${TimeMath.formatDayLabel(dates.first())} – ${TimeMath.formatDayLabel(dates.last())} (Sun–Sat)"
-        lines += ""
-        for (cal in dates) {
-            val key = TimeMath.dateKey(cal)
-            appendDayLines(lines, store.days[key], cal)
-        }
-        lines += ""
-        lines += "Total: ${"%.2f".format(TimeMath.msToHours(weekTotalMs(store, offset)))} hours"
-        lines += "Source: Punch Lock on-duty log (includes van wait time)"
-        return lines.joinToString("\n")
-    }
-
-    private fun appendDayLines(lines: MutableList<String>, day: DayRecord?, cal: Calendar) {
-        if (day == null || day.segments.isEmpty()) {
-            lines += "${TimeMath.formatDayLabel(cal)}: 0.00 h"
-            return
-        }
-        val hours = "%.2f".format(TimeMath.msToHours(TimeMath.dayTotalMs(day)))
-        lines += "${TimeMath.formatDayLabel(cal)}: $hours h"
-        day.segments.forEachIndexed { i, seg ->
-            val segHours = "%.2f".format(TimeMath.msToHours(TimeMath.segmentDurationMs(seg)))
-            val tag = if (i == 0) "" else " [split/call-in]"
-            lines += "  ${i + 1}) ${TimeMath.formatTime(seg.inAt)} – ${TimeMath.formatTime(seg.outAt)} ($segHours h)$tag"
         }
     }
 
