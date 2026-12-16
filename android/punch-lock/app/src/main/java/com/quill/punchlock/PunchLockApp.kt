@@ -5,6 +5,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.os.Build
 import com.quill.punchlock.data.PunchController
+import com.quill.punchlock.data.PunchFix101
 import com.quill.punchlock.data.PunchRepository
 
 class PunchLockApp : Application() {
@@ -12,11 +13,16 @@ class PunchLockApp : Application() {
         private set
     lateinit var controller: PunchController
         private set
+    lateinit var fix: PunchFix101
+        private set
 
     override fun onCreate() {
         super.onCreate()
         instance = this
+        com.quill.punchlock.diag.CrashLogger.install(this)
         repository = PunchRepository(this)
+        repository.ensureMirror()
+        fix = PunchFix101(this, repository)
         controller = PunchController(
             load = { repository.load() },
             save = { repository.save(it) },
@@ -24,6 +30,8 @@ class PunchLockApp : Application() {
         )
         createNotificationChannel()
         controller.purgeExpired()
+        fix.runStartup()
+        repository.ensureMirror()
     }
 
     private fun createNotificationChannel() {

@@ -88,8 +88,50 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        binding.exportPunchesBtn.setOnClickListener { exportPunches() }
+        binding.shareLogsBtn.setOnClickListener { shareLogs() }
+        com.quill.punchlock.diag.CrashLogger.event(
+            "main_open",
+            com.quill.punchlock.diag.CrashLogger.deviceInfo(this),
+        )
+
         requestNotifIfNeeded()
         renderAll()
+    }
+
+    /** Writes punches JSON + logs to Download/PunchLock and opens the share sheet. Stays on this phone unless the user shares it. */
+    private fun exportPunches() {
+        val json = PunchLockApp.instance.repository.exportJson()
+        val saved = com.quill.punchlock.diag.PhoneFiles.saveToDownloads(this, "punch-lock-store.json", "application/json", json)
+        com.quill.punchlock.diag.CrashLogger.event("export_punches", saved ?: "downloads write failed")
+        shareFile("punch-lock-store.json", json, "application/json", "Punch Lock punch data")
+        if (saved != null) Toast.makeText(this, "Saved to $saved", Toast.LENGTH_LONG).show()
+    }
+
+    private fun shareLogs() {
+        val text = com.quill.punchlock.diag.CrashLogger.collectAll(this)
+        val saved = com.quill.punchlock.diag.PhoneFiles.saveToDownloads(this, "punch-lock-logs.txt", "text/plain", text)
+        shareFile("punch-lock-logs.txt", text, "text/plain", "Punch Lock crash / diagnostic log")
+        if (saved != null) Toast.makeText(this, "Saved to $saved", Toast.LENGTH_LONG).show()
+    }
+
+    private fun shareFile(name: String, text: String, mime: String, title: String) {
+        try {
+            val dir = java.io.File(com.quill.punchlock.diag.PhoneFiles.baseDir(this), "share").apply { mkdirs() }
+            val f = java.io.File(dir, name)
+            f.writeText(text)
+            val uri = androidx.core.content.FileProvider.getUriForFile(this, "$packageName.files", f)
+            val intent = Intent(Intent.ACTION_SEND).apply {
+                type = mime
+                putExtra(Intent.EXTRA_STREAM, uri)
+                putExtra(Intent.EXTRA_SUBJECT, title)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            startActivity(Intent.createChooser(intent, title))
+        } catch (e: Exception) {
+            com.quill.punchlock.diag.CrashLogger.event("share_failed", e.toString())
+            Toast.makeText(this, "Could not open share. The file is still saved on this phone.", Toast.LENGTH_LONG).show()
+        }
     }
 
     override fun onStart() {
@@ -119,10 +161,21 @@ class MainActivity : AppCompatActivity() {
         val now = System.currentTimeMillis()
         if (now - lastPunchAt < 700) return
         lastPunchAt = now
-        val result = PunchLockApp.instance.controller.punch()
+        val app = PunchLockApp.instance
+        app.fix.beforePunch()
+        com.quill.punchlock.diag.CrashLogger.event("punch_tap", "main button")
+        val result = app.controller.punch()
         Toast.makeText(this, result.message, Toast.LENGTH_SHORT).show()
         renderAll()
         refreshOverlay()
+        // Reaching here means the punch path did not crash.
+        if (app.fix.afterPunchCompleted()) {
+            com.quill.punchlock.diag.CrashLogger.event("test_punch_removed", "first punch after 1.0.1 install undone")
+            renderAll()
+            refreshOverlay()
+            Toast.makeText(this, R.string.test_punch_removed, Toast.LENGTH_LONG).show()
+        }
+        com.quill.punchlock.diag.CrashLogger.event("punch_done", result.message)
     }
 
     private fun onLockToday() {
@@ -350,10 +403,14 @@ class MainActivity : AppCompatActivity() {
             return
         }
         val intent = Intent(this, OverlayService::class.java)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            startForegroundService(intent)
-        } else {
-            startService(intent)
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                startForegroundService(intent)
+            } else {
+                startService(intent)
+            }
+        } catch (_: Exception) {
+            // ForegroundServiceStartNotAllowedException etc. The bubble is optional.
         }
     }
 
@@ -362,7 +419,16 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun refreshOverlay() {
-        startService(Intent(this, OverlayService::class.java).setAction(OverlayService.ACTION_REFRESH))
+        // startService() on a stopped OverlayService creates it, and its onCreate adds the
+        // floating bubble. Without "Display over other apps" that used to crash the app on
+        // every punch. Only talk to the service when the bubble is allowed to exist.
+        if (!PunchLockApp.instance.repository.load().overlayEnabled) return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) return
+        try {
+            startService(Intent(this, OverlayService::class.java).setAction(OverlayService.ACTION_REFRESH))
+        } catch (_: Exception) {
+            // Never let an overlay refresh take down the punch itself.
+        }
     }
 
     private fun openOverlaySettings() {

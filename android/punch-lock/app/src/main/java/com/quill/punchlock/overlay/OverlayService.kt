@@ -4,6 +4,8 @@ import android.app.Notification
 import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.provider.Settings
 import android.graphics.PixelFormat
 import android.os.Build
 import android.os.Handler
@@ -49,23 +51,80 @@ class OverlayService : Service() {
     override fun onCreate() {
         super.onCreate()
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
-        startForeground(NOTIF_ID, buildNotification())
+        com.quill.punchlock.diag.CrashLogger.event("overlay_service_create", com.quill.punchlock.diag.CrashLogger.deviceInfo(this))
+        // Must go foreground promptly even if we stop right after, otherwise
+        // Android throws ForegroundServiceDidNotStartInTimeException.
+        if (!goForeground()) {
+            stopSelf()
+            return
+        }
+        if (!canShowBubble()) {
+            // No "Display over other apps" permission (or bubble turned off):
+            // never try to add the overlay window, it throws BadTokenException
+            // and kills the whole app.
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf()
+            return
+        }
         addBubble()
         handler.post(tick)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // Also covers a system restart (null intent) of a service that was started
+        // but never reached onCreate's foreground call.
+        if (!goForeground()) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        if (intent?.action == ACTION_STOP) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        if (!canShowBubble()) {
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        if (bubbleView == null) addBubble()
         when (intent?.action) {
-            ACTION_STOP -> {
-                stopSelf()
-                return START_NOT_STICKY
-            }
             ACTION_REFRESH -> refreshBubble()
         }
         return START_STICKY
     }
 
+    private fun canShowBubble(): Boolean {
+        val enabled = try {
+            PunchLockApp.instance.repository.load().overlayEnabled
+        } catch (_: Exception) {
+            true
+        }
+        if (!enabled) return false
+        return Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(this)
+    }
+
+    private fun goForeground(): Boolean {
+        return try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                startForeground(
+                    NOTIF_ID,
+                    buildNotification(),
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
+                )
+            } else {
+                startForeground(NOTIF_ID, buildNotification())
+            }
+            com.quill.punchlock.diag.CrashLogger.event("overlay_foreground_ok")
+            true
+        } catch (e: Exception) {
+            // e.g. ForegroundServiceStartNotAllowedException when restarted in background
+            com.quill.punchlock.diag.CrashLogger.event("overlay_foreground_failed", e.toString())
+            false
+        }
+    }
+
     override fun onDestroy() {
+        com.quill.punchlock.diag.CrashLogger.event("overlay_service_destroy")
         handler.removeCallbacks(tick)
         removeBubble()
         super.onDestroy()
@@ -97,7 +156,7 @@ class OverlayService : Service() {
         var startX = 0
         var startY = 0
         var moved = false
-        view.setOnTouchListener { _, event ->
+        view.setOnTouchListener { v, event ->
             when (event.action) {
                 MotionEvent.ACTION_DOWN -> {
                     downX = event.rawX
@@ -113,19 +172,33 @@ class OverlayService : Service() {
                     if (abs(dx) > 8 || abs(dy) > 8) moved = true
                     p.x = startX + dx
                     p.y = startY + dy
-                    windowManager.updateViewLayout(view, p)
+                    try {
+                        windowManager.updateViewLayout(view, p)
+                    } catch (_: Exception) {
+                    }
                     true
                 }
                 MotionEvent.ACTION_UP -> {
-                    if (!moved) onBubbleTap()
+                    if (!moved) {
+                        v.performClick()
+                        onBubbleTap()
+                    }
                     true
                 }
                 else -> false
             }
         }
+        try {
+            windowManager.addView(view, p)
+        } catch (e: Exception) {
+            // Permission revoked between the check and addView, or OEM refusal.
+            bubbleView = null
+            params = null
+            stopSelf()
+            return
+        }
         bubbleView = view
         params = p
-        windowManager.addView(view, p)
         refreshBubble()
     }
 
@@ -143,11 +216,20 @@ class OverlayService : Service() {
         val now = System.currentTimeMillis()
         if (now - lastPunchAt < 700) return
         lastPunchAt = now
-        val result = PunchLockApp.instance.controller.punch()
+        val app = PunchLockApp.instance
+        app.fix.beforePunch()
+        com.quill.punchlock.diag.CrashLogger.event("punch_tap", "overlay bubble")
+        val result = app.controller.punch()
         Toast.makeText(this, result.message, Toast.LENGTH_SHORT).show()
         refreshBubble()
         sendBroadcast(Intent(ACTION_STORE_CHANGED).setPackage(packageName))
-        startForeground(NOTIF_ID, buildNotification())
+        goForeground()
+        if (app.fix.afterPunchCompleted()) {
+            com.quill.punchlock.diag.CrashLogger.event("test_punch_removed", "first punch after 1.0.1 install undone")
+            refreshBubble()
+            sendBroadcast(Intent(ACTION_STORE_CHANGED).setPackage(packageName))
+            goForeground()
+        }
     }
 
     private fun refreshBubble() {

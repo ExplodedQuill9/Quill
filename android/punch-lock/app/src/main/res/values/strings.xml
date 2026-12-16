@@ -28,4 +28,7 @@
     <string name="notif_on_duty">On duty · %1$s</string>
     <string name="overlay_needed">Turn on “Display over other apps” for Punch Lock so the floating bubble can sit on top of other apps.</string>
     <string name="no_punches_today">No punches yet today.</string>
+    <string name="export_punches">Export punch data (JSON)</string>
+    <string name="share_logs">Share crash / diagnostic log</string>
+    <string name="test_punch_removed">Test punch worked and was removed. You are still punched in from 4:05 PM.</string>
 </resources>

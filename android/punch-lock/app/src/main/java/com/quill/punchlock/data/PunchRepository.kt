@@ -6,7 +6,8 @@ import org.json.JSONObject
 import java.util.UUID
 
 class PunchRepository(context: Context) {
-    private val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private val appContext = context.applicationContext
+    private val prefs = appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     fun load(): PunchStore {
         val raw = prefs.getString(KEY, null) ?: return PunchStore()
@@ -18,7 +19,40 @@ class PunchRepository(context: Context) {
     }
 
     fun save(store: PunchStore) {
-        prefs.edit().putString(KEY, encode(store)).apply()
+        val raw = encode(store)
+        prefs.edit().putString(KEY, raw).commit()
+        com.quill.punchlock.diag.PhoneFiles.mirrorPunches(appContext, raw)
+    }
+
+    /** Raw stored JSON (the punch data exactly as saved), for export. */
+    fun rawJson(): String = prefs.getString(KEY, null) ?: encode(PunchStore())
+
+    /** Pretty JSON of the current punches, for export. */
+    fun exportJson(): String = try {
+        JSONObject(rawJson()).toString(2)
+    } catch (_: Exception) {
+        rawJson()
+    }
+
+    /**
+     * Replaces all punch data with [json] if it parses as a Punch Lock store.
+     * Returns false (and changes nothing) if the JSON is not valid.
+     */
+    fun importJson(json: String): Boolean {
+        val store = try {
+            val root = JSONObject(json)
+            if (!root.has("days")) return false
+            decode(json)
+        } catch (_: Exception) {
+            return false
+        }
+        save(store)
+        return true
+    }
+
+    /** Writes the mirror file if missing (e.g. right after updating from 1.0.0). */
+    fun ensureMirror() {
+        com.quill.punchlock.diag.PhoneFiles.mirrorPunches(appContext, rawJson())
     }
 
     fun openSegment(store: PunchStore = load()): Pair<DayRecord, Segment>? {

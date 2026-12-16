@@ -15,10 +15,14 @@ class BootReceiver : BroadcastReceiver() {
         if (!store.overlayEnabled) return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(context)) return
         val svc = Intent(context, OverlayService::class.java)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            context.startForegroundService(svc)
-        } else {
-            context.startService(svc)
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                context.startForegroundService(svc)
+            } else {
+                context.startService(svc)
+            }
+        } catch (_: Exception) {
+            // Background FGS start refused: skip the bubble instead of crashing on boot.
         }
     }
 }

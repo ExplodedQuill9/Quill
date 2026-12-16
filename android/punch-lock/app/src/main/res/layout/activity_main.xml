@@ -309,6 +309,21 @@
                 android:text="@string/clear_week" />
 
             <Button
+                android:id="@+id/exportPunchesBtn"
+                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:text="@string/export_punches" />
+
+            <Button
+                android:id="@+id/shareLogsBtn"
+                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/share_logs" />
+
+            <Button
                 android:id="@+id/overlayPermissionBtn"
                 style="@style/Widget.MaterialComponents.Button.TextButton"
                 android:layout_width="match_parent"
