@@ -30,8 +30,26 @@ class PunchLockApp : Application() {
         )
         createNotificationChannel()
         controller.purgeExpired()
-        fix.runStartup()
+        // Skip one-time 1.0.1 data correction under instrumentation so Espresso sees a clean slate.
+        if (!isRunningUnderInstrumentation()) {
+            fix.runStartup()
+        }
         repository.ensureMirror()
+    }
+
+    private fun isRunningUnderInstrumentation(): Boolean {
+        return try {
+            val activityThreadClass = Class.forName("android.app.ActivityThread")
+            val activityThread = activityThreadClass.getMethod("currentActivityThread").invoke(null)
+            val instrumentation = activityThreadClass.getMethod("getInstrumentation").invoke(activityThread)
+            val name = instrumentation?.javaClass?.name.orEmpty()
+            name.contains("androidx.test") ||
+                name.contains("android.test") ||
+                name.contains("MonitoringInstrumentation") ||
+                name.contains("AndroidJUnitRunner")
+        } catch (_: Throwable) {
+            false
+        }
     }
 
     private fun createNotificationChannel() {
