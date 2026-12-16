@@ -71,7 +71,8 @@ class PunchFix101(context: Context, private val repository: PunchRepository) {
             val minuteEnd = anchor + 60_000L
             val day = store.days[DAY]
             val existing = day?.segments?.firstOrNull { it.inAt in anchor until minuteEnd }
-            val keep = (existing ?: Segment(id = newId(), inAt = anchor)).copy(outAt = null)
+            // Keep the original segment id if the real 4:05 punch was saved, but pin the time to exactly 4:05:00 PM.
+            val keep = (existing ?: Segment(id = newId(), inAt = anchor)).copy(inAt = anchor, outAt = null)
             val newDay = (day ?: DayRecord(date = DAY)).copy(segments = listOf(keep))
             return store.copy(days = store.days + (DAY to newDay))
         }

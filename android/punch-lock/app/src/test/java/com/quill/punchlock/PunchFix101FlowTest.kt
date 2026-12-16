@@ -119,4 +119,67 @@ class PunchFix101FlowTest {
         assertTrue(relaunch.afterPunchCompleted())
         assertNull(today()[0].outAt)
     }
+
+    private fun assertOpenInSince405() {
+        val segs = today()
+        assertEquals("exactly one segment today", 1, segs.size)
+        assertEquals("IN at 4:05 PM ET", PunchFix101.anchorMs(), segs[0].inAt)
+        assertNull("no OUT: still punched in", segs[0].outAt)
+        assertTrue(controller(PunchFix101.anchorMs() + 6_000_000).openSegment() != null)
+    }
+
+    private fun doTestPunch(fix: PunchFix101, at: Long) {
+        fix.beforePunch()
+        controller(at).punch()
+        fix.afterPunchCompleted()
+    }
+
+    @Test
+    fun freshInstallAfterFixAndOneTestPunchIsOpenInSince405() {
+        val fix = PunchFix101(ctx, repo)
+        fix.runStartup()
+        doTestPunch(fix, PunchFix101.anchorMs() + 4_000_000)
+        assertOpenInSince405()
+    }
+
+    @Test
+    fun existingLaterTestInTodayAfterFixAndOneTestPunchIsOpenInSince405() {
+        val anchor = PunchFix101.anchorMs()
+        // 1.0.0 saved the 4:05 crash punch? Assume not: only a later test punch-IN exists today, still open.
+        repo.save(
+            repo.load().copy(
+                days = mapOf(
+                    "2026-12-16" to com.quill.punchlock.data.DayRecord(
+                        "2026-12-16",
+                        segments = listOf(com.quill.punchlock.data.Segment("later-test", anchor + 2_700_000)),
+                    ),
+                ),
+            ),
+        )
+        val fix = PunchFix101(ctx, repo)
+        fix.runStartup()
+        assertOpenInSince405()
+        doTestPunch(fix, anchor + 4_000_000)
+        assertOpenInSince405()
+    }
+
+    @Test
+    fun existing405ClosedByLaterTestOutAfterFixAndOneTestPunchIsOpenInSince405() {
+        val anchor = PunchFix101.anchorMs()
+        repo.save(
+            repo.load().copy(
+                days = mapOf(
+                    "2026-12-16" to com.quill.punchlock.data.DayRecord(
+                        "2026-12-16",
+                        segments = listOf(com.quill.punchlock.data.Segment("real", anchor + 12_000, anchor + 2_000_000)),
+                    ),
+                ),
+            ),
+        )
+        val fix = PunchFix101(ctx, repo)
+        fix.runStartup()
+        doTestPunch(fix, anchor + 4_000_000)
+        assertOpenInSince405()
+        assertEquals("real", today()[0].id)
+    }
 }

@@ -12,7 +12,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.LargeTest
 import androidx.test.rule.GrantPermissionRule
 import com.quill.punchlock.ui.MainActivity
-import org.hamcrest.Matchers.anyOf
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -32,11 +31,10 @@ class MainActivitySmokeTest {
     val rule = ActivityScenarioRule(MainActivity::class.java)
 
     @Test
-    fun showsBrandAndPunchControl() {
+    fun showsBrandAndInButton() {
         onView(withText("PUNCH LOCK")).check(matches(isDisplayed()))
-        // Accept either state: instrumentation skips the 1.0.1 fix (IN), devices with the
-        // Dec 16 open correction punch show OUT.
-        onView(withId(R.id.clockAction)).check(matches(anyOf(withText("IN"), withText("OUT"))))
+        // The one-time correction leaves Dec 16 punched in since 4:05 PM, so the control shows OUT.
+        onView(withId(R.id.clockAction)).check(matches(withText("OUT")))
         onView(withId(R.id.punchBtn)).check(matches(isDisplayed()))
     }
 }
