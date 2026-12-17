@@ -13,7 +13,11 @@ data class DayRecord(
     val segments: List<Segment> = emptyList(),
 )
 
-/** A recorded expense (view only; punches are never edited through this). */
+/**
+ * A recorded expense. Punches are never edited through expenses.
+ * [userAdded] is true for expenses entered with Add expense (1.0.5+); only those can be deleted.
+ * miles/rate are 0 when the expense was entered as a plain dollar amount.
+ */
 data class Expense(
     val id: String,
     val date: String,
@@ -22,6 +26,7 @@ data class Expense(
     val rate: Double,
     val amount: Double,
     val note: String? = null,
+    val userAdded: Boolean = false,
 )
 
 data class PunchStore(

@@ -1,31 +1,44 @@
 package com.quill.punchlock.ui
 
+import android.app.DatePickerDialog
+import android.graphics.Typeface
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.text.Editable
+import android.text.InputType
+import android.text.TextWatcher
+import android.view.Gravity
 import android.view.View
+import android.widget.Button
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import com.quill.punchlock.PunchLockApp
 import com.quill.punchlock.R
 import com.quill.punchlock.data.Expense
+import com.quill.punchlock.data.ExpenseMath
 import com.quill.punchlock.data.PunchStore
 import com.quill.punchlock.databinding.ActivityMainBinding
 import com.quill.punchlock.util.TimeMath
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Locale
 
 /**
- * Punch Lock 1.0.4 main screen: the IN/OUT button, today, and a History view that browses
- * every stored week (Sun-Sat) with each day's punches, day and week totals, and expenses.
- * Nothing is ever deleted; there is no clear, share, export or overlay UI.
+ * Punch Lock 1.0.5: Today tab (punch button, today's punches and expenses) and History tab
+ * (browse any Sun-Sat week). "+ Add expense" on both. Punches cannot be edited or deleted.
  */
 class MainActivity : AppCompatActivity() {
     private lateinit var binding: ActivityMainBinding
     private val handler = Handler(Looper.getMainLooper())
     private var weekOffset = 0
     private var lastPunchAt = 0L
+    private var showHistory = false
 
     private val tick = object : Runnable {
         override fun run() {
@@ -41,20 +54,20 @@ class MainActivity : AppCompatActivity() {
 
         binding.punchBtn.setOnClickListener { onPunch() }
         binding.lockTodayBtn.setOnClickListener { onLockToday() }
-        binding.prevWeekBtn.setOnClickListener {
-            weekOffset -= 1
-            renderHistory()
-        }
-        binding.nextWeekBtn.setOnClickListener {
-            weekOffset += 1
-            renderHistory()
-        }
-
-        com.quill.punchlock.diag.CrashLogger.event(
-            "main_open",
-            com.quill.punchlock.diag.CrashLogger.deviceInfo(this),
-        )
+        binding.addExpenseBtn.setOnClickListener { showAddExpenseDialog() }
+        binding.tabToday.setOnClickListener { showHistory = false; renderAll() }
+        binding.tabHistory.setOnClickListener { showHistory = true; renderAll() }
+        binding.prevWeekBtn.setOnClickListener { weekOffset -= 1; renderHistory() }
+        binding.nextWeekBtn.setOnClickListener { weekOffset += 1; renderHistory() }
+        showHistory = savedInstanceState?.getBoolean("showHistory") ?: false
+        weekOffset = savedInstanceState?.getInt("weekOffset") ?: 0
         renderAll()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean("showHistory", showHistory)
+        outState.putInt("weekOffset", weekOffset)
     }
 
     override fun onStart() {
@@ -72,12 +85,9 @@ class MainActivity : AppCompatActivity() {
         val now = System.currentTimeMillis()
         if (now - lastPunchAt < 700) return
         lastPunchAt = now
-        val app = PunchLockApp.instance
-        com.quill.punchlock.diag.CrashLogger.event("punch_tap", "main button")
-        val result = app.controller.punch()
+        val result = PunchLockApp.instance.controller.punch()
         Toast.makeText(this, result.message, Toast.LENGTH_SHORT).show()
         renderAll()
-        com.quill.punchlock.diag.CrashLogger.event("punch_done", result.message)
     }
 
     private fun onLockToday() {
@@ -88,6 +98,12 @@ class MainActivity : AppCompatActivity() {
 
     private fun renderAll() {
         val store = PunchLockApp.instance.repository.load()
+        binding.todayPage.visibility = if (showHistory) View.GONE else View.VISIBLE
+        binding.historyPage.visibility = if (showHistory) View.VISIBLE else View.GONE
+        binding.tabToday.setBackgroundResource(if (showHistory) R.drawable.bg_tab_off else R.drawable.bg_tab_on)
+        binding.tabToday.setTextColor(color(if (showHistory) R.color.text_main else R.color.white))
+        binding.tabHistory.setBackgroundResource(if (showHistory) R.drawable.bg_tab_on else R.drawable.bg_tab_off)
+        binding.tabHistory.setTextColor(color(if (showHistory) R.color.white else R.color.text_main))
         renderClockOnly()
         renderToday(store)
         renderHistory()
@@ -110,147 +126,304 @@ class MainActivity : AppCompatActivity() {
             binding.punchBtn.contentDescription = getString(R.string.action_in)
         }
         val hours = TimeMath.msToHours(ctrl.weekTotalMs(PunchLockApp.instance.repository.load(), 0))
-        binding.fortyMeter.text = "This week: ${"%.2f".format(hours)} / ${TimeMath.HOUR_GOAL.toInt()} h"
+        binding.fortyMeter.text = "This week: ${fmt2(hours)} / ${TimeMath.HOUR_GOAL.toInt()} h"
     }
 
     private fun renderToday(store: PunchStore) {
         val todayKey = TimeMath.dateKey()
+        binding.todayDate.text = longDate(TimeMath.parseDateKey(todayKey))
         val day = store.days[todayKey]
         val total = if (day != null) TimeMath.dayTotalMs(day) else 0L
-        binding.todayTotal.text = "${"%.2f".format(TimeMath.msToHours(total))} h"
-        binding.lockTodayBtn.text = getString(
-            if (day?.locked == true) R.string.unlock_today else R.string.lock_today,
-        )
+        binding.todayTotal.text = "${fmt2(TimeMath.msToHours(total))} h"
+        binding.lockTodayBtn.text = getString(if (day?.locked == true) R.string.unlock_today else R.string.lock_today)
         binding.todaySegments.removeAllViews()
         if (day == null || day.segments.isEmpty()) {
-            binding.todaySegments.addView(metaLine(getString(R.string.no_punches_today)))
+            binding.todaySegments.addView(subText(getString(R.string.no_punches_today)))
         } else {
             day.segments.forEachIndexed { i, seg ->
-                val label = when {
-                    day.segments.size == 1 -> "Punch"
-                    i == 0 -> "Punch 1"
-                    else -> "Punch ${i + 1} · call-in / split"
-                }
-                val open = seg.outAt == null
+                val label = if (day.segments.size == 1) "Punch" else "Punch ${i + 1}"
+                val status = if (seg.outAt == null) "On duty now" else if (day.locked) "Locked" else null
                 binding.todaySegments.addView(
-                    segmentLine(
+                    row(
                         "$label: ${TimeMath.formatTime(seg.inAt)} → ${TimeMath.formatTime(seg.outAt)}",
-                        "${"%.2f".format(TimeMath.msToHours(TimeMath.segmentDurationMs(seg)))} h",
-                        if (open) "On duty now" else if (day.locked) "Locked" else "",
+                        "${fmt2(TimeMath.msToHours(TimeMath.segmentDurationMs(seg)))} h",
+                        status,
                     ),
                 )
             }
         }
-        for (e in store.expenses.filter { it.date == todayKey }) {
-            binding.todaySegments.addView(expenseLine(e))
+        val todays = store.expenses.filter { it.date == todayKey }
+        binding.todayExpenseTotal.text = money(todays.sumOf { it.amount })
+        binding.todayExpenses.removeAllViews()
+        if (todays.isEmpty()) {
+            binding.todayExpenses.addView(subText(getString(R.string.no_expenses_day)))
+        } else {
+            for (e in todays) binding.todayExpenses.addView(expenseRow(e, showDate = false))
         }
     }
 
-    /** History: the selected Sun-Sat week, every day with its punches, totals, and that week's expenses. */
     private fun renderHistory() {
         val ctrl = PunchLockApp.instance.controller
         val store = PunchLockApp.instance.repository.load()
         val dates = TimeMath.weekDates(weekOffset)
-        binding.weekRange.text =
-            "${TimeMath.formatDayLabel(dates.first())} – ${TimeMath.formatDayLabel(dates.last())} · Sun–Sat" +
-                if (weekOffset == 0) " · this week" else ""
+        binding.weekRange.text = "${TimeMath.formatDayLabel(dates.first())} – ${TimeMath.formatDayLabel(dates.last())}" +
+            when {
+                weekOffset == 0 -> "\nThis week"
+                weekOffset < 0 -> "\n${-weekOffset} week${if (weekOffset == -1) "" else "s"} ago"
+                else -> "\n$weekOffset week${if (weekOffset == 1) "" else "s"} ahead"
+            }
         val hours = TimeMath.msToHours(ctrl.weekTotalMs(store, weekOffset))
-        binding.weekTotal.text = "${"%.2f".format(hours)} hours"
+        binding.weekTotal.text = "${fmt2(hours)} h"
         binding.weekProgress.progress = ((hours / TimeMath.HOUR_GOAL) * 100).toInt().coerceIn(0, 100)
+
         binding.weekDays.removeAllViews()
         val weekKeys = dates.map { TimeMath.dateKey(it) }
-        for (cal in dates) {
+        dates.forEachIndexed { idx, cal ->
             val key = TimeMath.dateKey(cal)
             val day = store.days[key]
-            val dayHours = if (day != null) TimeMath.msToHours(TimeMath.dayTotalMs(day)) else 0.0
-            val punches = day?.segments?.size ?: 0
-            val flags = buildList {
-                if (day?.locked == true) add("Locked")
-                add(if (punches > 0) "$punches punch${if (punches == 1) "" else "es"}" else "No punches")
-            }.joinToString(" · ")
-            binding.weekDays.addView(
-                segmentLine(TimeMath.formatDayLabel(cal), "${"%.2f".format(dayHours)} h", flags),
-            )
-            day?.segments?.forEachIndexed { i, seg ->
-                val n = if (day.segments.size == 1) "" else " ${i + 1}"
-                binding.weekDays.addView(
-                    detailLine(
-                        "    Punch$n: ${TimeMath.formatTime(seg.inAt)} → ${TimeMath.formatTime(seg.outAt)}" +
-                            "   ${"%.2f".format(TimeMath.msToHours(TimeMath.segmentDurationMs(seg)))} h",
-                    ),
-                )
+            val dayExpenses = store.expenses.filter { it.date == key }
+            if (idx > 0) binding.weekDays.addView(divider())
+            val block = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(0, dp(6), 0, dp(6))
             }
+            val dayHours = if (day != null) TimeMath.msToHours(TimeMath.dayTotalMs(day)) else 0.0
+            block.addView(
+                row(
+                    TimeMath.formatDayLabel(cal) + if (day?.locked == true) "  · Locked" else "",
+                    "${fmt2(dayHours)} h",
+                    null,
+                    bold = true,
+                    size = 16f,
+                ),
+            )
+            if (day != null) {
+                day.segments.forEachIndexed { i, seg ->
+                    val n = if (day.segments.size == 1) "" else " ${i + 1}"
+                    block.addView(
+                        row(
+                            "    Punch$n   ${TimeMath.formatTime(seg.inAt)} → ${TimeMath.formatTime(seg.outAt)}" +
+                                if (seg.outAt == null) "  (on duty)" else "",
+                            "${fmt2(TimeMath.msToHours(TimeMath.segmentDurationMs(seg)))} h",
+                            null,
+                            size = 15f,
+                        ),
+                    )
+                }
+            }
+            for (e in dayExpenses) {
+                block.addView(row("    Expense: ${e.description}", money(e.amount), milesLine(e), size = 14f, valueColor = R.color.money))
+            }
+            binding.weekDays.addView(block)
         }
+
         val weekExpenses = store.expenses.filter { it.date in weekKeys }.sortedBy { it.date }
+        binding.weekExpenseTotal.text = money(weekExpenses.sumOf { it.amount })
         binding.expensesList.removeAllViews()
         if (weekExpenses.isEmpty()) {
-            binding.expensesList.addView(metaLine(getString(R.string.no_expenses_week)))
+            binding.expensesList.addView(subText(getString(R.string.no_expenses_week)))
         } else {
-            val sum = weekExpenses.sumOf { it.amount }
-            for (e in weekExpenses) binding.expensesList.addView(expenseLine(e))
-            binding.expensesList.addView(
-                detailLine(String.format(java.util.Locale.US, "Week expenses total: $%.2f", sum)),
-            )
+            for (e in weekExpenses) binding.expensesList.addView(expenseRow(e, showDate = true))
         }
     }
 
-    private fun expenseLine(e: Expense): View {
-        val miles = String.format(java.util.Locale.US, "%.1f mi", e.miles)
-        val rate = String.format(java.util.Locale.US, "$%.2f/mi", e.rate)
-        val amount = String.format(java.util.Locale.US, "$%.2f", e.amount)
-        val meta = listOfNotNull("Expense · $miles x $rate", e.note).joinToString("\n")
-        return segmentLine("${TimeMath.formatDayLabel(TimeMath.parseDateKey(e.date))}: ${e.description}", amount, meta)
-    }
+    // ---------- Add / delete expense ----------
 
-    private fun detailLine(text: String): TextView {
-        return TextView(this).apply {
-            this.text = text
-            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.ink_soft))
-            textSize = 13f
-            setPadding(0, 0, 0, 6)
-        }
-    }
-
-    private fun segmentLine(title: String, value: String, meta: String): View {
-        val box = LinearLayout(this).apply {
+    private fun showAddExpenseDialog() {
+        val pad = dp(20)
+        val form = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(0, 12, 0, 12)
+            setPadding(pad, dp(8), pad, 0)
         }
-        val row = LinearLayout(this).apply {
+        val chosen = Calendar.getInstance()
+        val dateBtn = Button(this).apply {
+            isAllCaps = false
+            textSize = 16f
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(color(R.color.text_main))
+            setBackgroundResource(R.drawable.bg_tab_off)
+        }
+        fun refreshDate() {
+            dateBtn.text = "Date: ${longDate(chosen)}  (tap to change)"
+        }
+        refreshDate()
+        dateBtn.setOnClickListener {
+            DatePickerDialog(
+                this,
+                { _, y, m, d -> chosen.set(y, m, d); refreshDate() },
+                chosen.get(Calendar.YEAR), chosen.get(Calendar.MONTH), chosen.get(Calendar.DAY_OF_MONTH),
+            ).show()
+        }
+        val desc = field("Description", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES)
+        val miles = field("Miles (optional)", InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL)
+        val rateLabel = TextView(this).apply {
+            text = "Rate per mile ($), used when miles are entered"
+            setTextColor(color(R.color.text_sub))
+            textSize = 13f
+            setPadding(dp(4), dp(8), 0, 0)
+        }
+        val rate = field("Rate per mile ($)", InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL).apply {
+            setText(String.format(Locale.US, "%.2f", ExpenseMath.DEFAULT_RATE))
+        }
+        val amount = field("Amount ($)", InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL)
+        val preview = TextView(this).apply {
+            setTextColor(color(R.color.text_main))
+            textSize = 16f
+            setTypeface(typeface, Typeface.BOLD)
+            setPadding(0, dp(8), 0, 0)
+        }
+        fun refreshMode() {
+            val byMiles = !miles.text.isNullOrBlank()
+            rate.isEnabled = byMiles
+            amount.isEnabled = !byMiles
+            if (byMiles) {
+                val m = ExpenseMath.parseNumber(miles.text?.toString())
+                val r = if (rate.text.isNullOrBlank()) ExpenseMath.DEFAULT_RATE else ExpenseMath.parseNumber(rate.text?.toString())
+                preview.text = if (m != null && r != null) "Amount: ${fmt1(m)} mi x ${money(r)}/mi = ${money(ExpenseMath.amountForMiles(m, r))}" else "Amount: enter miles and rate"
+            } else {
+                preview.text = "No miles: type the amount."
+            }
+        }
+        val watcher = object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun afterTextChanged(s: Editable?) = refreshMode()
+        }
+        miles.addTextChangedListener(watcher)
+        rate.addTextChangedListener(watcher)
+        refreshMode()
+        listOf<View>(dateBtn, desc, miles, rateLabel, rate, amount, preview).forEach { form.addView(it) }
+
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Add expense")
+            .setView(form)
+            .setPositiveButton("Save", null)
+            .setNegativeButton(android.R.string.cancel, null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                when (val res = ExpenseMath.compute(
+                    desc.text?.toString().orEmpty(),
+                    miles.text?.toString(),
+                    rate.text?.toString(),
+                    amount.text?.toString(),
+                )) {
+                    is ExpenseMath.Result.Error -> Toast.makeText(this, res.message, Toast.LENGTH_LONG).show()
+                    is ExpenseMath.Result.Ok -> {
+                        PunchLockApp.instance.controller.addExpense(
+                            TimeMath.dateKey(chosen), desc.text.toString(), res.miles, res.rate, res.amount,
+                        )
+                        Toast.makeText(this, "Expense saved: ${money(res.amount)}", Toast.LENGTH_SHORT).show()
+                        dialog.dismiss()
+                        renderAll()
+                    }
+                }
+            }
+        }
+        dialog.show()
+    }
+
+    private fun confirmDelete(e: Expense) {
+        AlertDialog.Builder(this)
+            .setTitle("Delete expense?")
+            .setMessage("${e.description}\n${money(e.amount)} on ${TimeMath.formatDayLabel(TimeMath.parseDateKey(e.date))}")
+            .setPositiveButton(R.string.delete) { _, _ ->
+                PunchLockApp.instance.controller.deleteExpense(e.id)
+                renderAll()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    // ---------- view helpers ----------
+
+    private fun field(hint: String, type: Int) = EditText(this).apply {
+        this.hint = hint
+        inputType = type
+        setTextColor(color(R.color.text_main))
+        setHintTextColor(color(R.color.text_sub))
+        textSize = 16f
+    }
+
+    private fun milesLine(e: Expense): String? {
+        val parts = mutableListOf<String>()
+        if (e.miles > 0) parts += "${fmt1(e.miles)} mi x ${money(e.rate)}/mi"
+        if (!e.note.isNullOrBlank()) parts += e.note!!
+        return if (parts.isEmpty()) null else parts.joinToString("\n")
+    }
+
+    private fun expenseRow(e: Expense, showDate: Boolean): View {
+        val box = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
         }
-        row.addView(
-            TextView(this).apply {
-                text = title
-                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.ink))
+        val title = (if (showDate) "${TimeMath.formatDayLabel(TimeMath.parseDateKey(e.date))}: " else "") + e.description
+        val content = row(title, money(e.amount), milesLine(e), valueColor = R.color.money)
+        box.addView(content, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        if (e.userAdded) {
+            box.addView(Button(this, null, com.google.android.material.R.attr.borderlessButtonStyle).apply {
+                text = getString(R.string.delete)
+                isAllCaps = false
                 textSize = 14f
-                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-            },
-        )
-        row.addView(
-            TextView(this).apply {
-                text = value
-                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.ink))
-                textSize = 14f
-            },
-        )
-        box.addView(row)
-        if (meta.isNotEmpty()) box.addView(
-            TextView(this).apply {
-                text = meta
-                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.ink_muted))
-                textSize = 12f
-            },
-        )
+                setTypeface(typeface, Typeface.BOLD)
+                setTextColor(color(R.color.delete))
+                setOnClickListener { confirmDelete(e) }
+            })
+        }
         return box
     }
 
-    private fun metaLine(text: String): TextView {
-        return TextView(this).apply {
-            this.text = text
-            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.ink_muted))
-            textSize = 14f
-            setPadding(0, 8, 0, 8)
+    private fun row(
+        title: String,
+        value: String,
+        meta: String?,
+        bold: Boolean = false,
+        size: Float = 15f,
+        valueColor: Int = R.color.text_main,
+    ): View {
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(4), 0, dp(4))
         }
+        val line = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        line.addView(TextView(this).apply {
+            text = title
+            setTextColor(color(R.color.text_main))
+            textSize = size
+            if (bold) setTypeface(typeface, Typeface.BOLD)
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        })
+        line.addView(TextView(this).apply {
+            text = value
+            setTextColor(color(valueColor))
+            textSize = size + 1f
+            setTypeface(typeface, Typeface.BOLD)
+        })
+        box.addView(line)
+        if (!meta.isNullOrBlank()) box.addView(TextView(this).apply {
+            text = meta
+            setTextColor(color(R.color.text_sub))
+            textSize = 13f
+        })
+        return box
     }
+
+    private fun subText(text: String) = TextView(this).apply {
+        this.text = text
+        setTextColor(color(R.color.text_sub))
+        textSize = 15f
+        setPadding(0, dp(4), 0, dp(4))
+    }
+
+    private fun divider() = View(this).apply {
+        setBackgroundResource(R.drawable.divider)
+        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1))
+    }
+
+    private fun color(id: Int) = ContextCompat.getColor(this, id)
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+    private fun fmt2(v: Double) = String.format(Locale.US, "%.2f", v)
+    private fun fmt1(v: Double) = String.format(Locale.US, "%.1f", v)
+    private fun money(v: Double) = String.format(Locale.US, "$%.2f", v)
+    private fun longDate(cal: Calendar) = SimpleDateFormat("EEEE, MMM d, yyyy", Locale.US).format(cal.time)
 }

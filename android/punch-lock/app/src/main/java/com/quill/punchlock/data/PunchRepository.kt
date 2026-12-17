@@ -99,6 +99,7 @@ class PunchRepository(context: Context) {
             o.put("rate", e.rate)
             o.put("amount", e.amount)
             if (e.note != null) o.put("note", e.note)
+            if (e.userAdded) o.put("userAdded", true)
             expenses.put(o)
         }
         root.put("expenses", expenses)
@@ -142,6 +143,7 @@ class PunchRepository(context: Context) {
                 rate = o.optDouble("rate", 0.0),
                 amount = o.optDouble("amount", 0.0),
                 note = if (o.has("note") && !o.isNull("note")) o.optString("note") else null,
+                userAdded = o.optBoolean("userAdded", false),
             )
         }
         return PunchStore(

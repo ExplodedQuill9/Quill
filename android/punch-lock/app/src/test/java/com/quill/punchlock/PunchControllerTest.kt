@@ -86,6 +86,6 @@ class PunchControllerTest {
         }
         assertEquals(3, found)
         val names = PunchController::class.java.methods.map { it.name.lowercase() }
-        assertTrue("no clear/purge/delete path", names.none { it.contains("clear") || it.contains("purge") || it.contains("delete") || it.contains("remove") })
+        assertTrue("no clear/purge/delete path", names.none { it.contains("clear") || it.contains("purge") || it.contains("remove") || (it.contains("delete") && it != "deleteexpense") })
     }
 }

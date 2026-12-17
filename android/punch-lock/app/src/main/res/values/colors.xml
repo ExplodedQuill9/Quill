@@ -11,4 +11,11 @@
     <color name="paper_soft">#D1F3F7F8</color>
     <color name="danger">#9F3D2E</color>
     <color name="good">#2F6B5A</color>
+    <color name="bg">#EEF3F5</color>
+    <color name="text_main">#0B1F23</color>
+    <color name="text_sub">#24393E</color>
+    <color name="white">#FFFFFF</color>
+    <color name="header_sub">#DCE7EA</color>
+    <color name="money">#1D5A3A</color>
+    <color name="delete">#9F2D20</color>
 </resources>

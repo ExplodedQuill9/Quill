@@ -87,6 +87,31 @@ class PunchController(
         )
     }
 
+    /** Adds a user-entered expense. Does not touch punches. */
+    fun addExpense(date: String, description: String, miles: Double, rate: Double, amount: Double): Expense {
+        val e = Expense(
+            id = "exp-" + newId(),
+            date = date,
+            description = description.trim(),
+            miles = miles,
+            rate = rate,
+            amount = amount,
+            userAdded = true,
+        )
+        val store = load()
+        save(store.copy(expenses = store.expenses + e))
+        return e
+    }
+
+    /** Deletes an expense only if the user added it. The seeded Dec 16 expense and punches are never removed. */
+    fun deleteExpense(id: String): Boolean {
+        val store = load()
+        val target = store.expenses.firstOrNull { it.id == id } ?: return false
+        if (!target.userAdded) return false
+        save(store.copy(expenses = store.expenses.filterNot { it.id == id }))
+        return true
+    }
+
     fun weekTotalMs(store: PunchStore, offset: Int = 0, now: Long = nowMs()): Long {
         return TimeMath.weekDates(offset).sumOf { cal ->
             val day = store.days[TimeMath.dateKey(cal)]

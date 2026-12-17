@@ -7,7 +7,6 @@
     <string name="tap_out">Tap OUT to stop</string>
     <string name="week_meter_zero">This week: 0.00 / 40 h</string>
     <string name="today">Today</string>
-    <string name="today_hint">One button only: tap IN, it becomes OUT. Tap OUT, it becomes IN. Repeat for splits/call-ins.</string>
     <string name="lock_today">Lock today</string>
     <string name="unlock_today">Unlock today</string>
     <string name="history">History</string>
@@ -16,4 +15,9 @@
     <string name="no_punches_today">No punches yet today.</string>
     <string name="expenses_title">Expenses</string>
     <string name="no_expenses_week">No expenses this week.</string>
+    <string name="tab_today">Today</string>
+    <string name="tab_history">History</string>
+    <string name="add_expense">+ Add expense</string>
+    <string name="delete">Delete</string>
+    <string name="no_expenses_day">No expenses today.</string>
 </resources>
