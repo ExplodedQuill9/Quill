@@ -59,8 +59,33 @@ jobs:
       - name: Grant Gradle wrapper
         run: chmod +x gradlew
 
+      - name: Cache Robolectric android-all jar
+        uses: actions/cache@v4
+        with:
+          path: android/punch-lock/robolectric-deps
+          key: robolectric-android-all-15-12650502-i7
+      - name: Fetch Robolectric android-all jar (Maven Central mirror fallback)
+        run: |
+          set -uo pipefail
+          mkdir -p robolectric-deps
+          JAR=robolectric-deps/android-all-instrumented-15-robolectric-12650502-i7.jar
+          PATHP=org/robolectric/android-all-instrumented/15-robolectric-12650502-i7/android-all-instrumented-15-robolectric-12650502-i7.jar
+          if [ ! -s "$JAR" ]; then
+            for base in https://repo1.maven.org/maven2 https://maven-central.storage-download.googleapis.com/maven2; do
+              for i in 1 2 3; do
+                if curl -fsSL --retry 2 -o "$JAR" "$base/$PATHP"; then break 2; fi
+                sleep 10
+              done
+            done
+          fi
+          ls -la robolectric-deps || true
       - name: Run unit tests
-        run: ./gradlew --no-daemon testDebugUnitTest testReleaseUnitTest --stacktrace
+        run: |
+          if [ -s robolectric-deps/android-all-instrumented-15-robolectric-12650502-i7.jar ]; then
+            ./gradlew --no-daemon testDebugUnitTest testReleaseUnitTest --stacktrace -Drobolectric.dependency.dir="$PWD/robolectric-deps"
+          else
+            ./gradlew --no-daemon testDebugUnitTest testReleaseUnitTest --stacktrace
+          fi
 
       - name: Upload unit test results
         if: always()

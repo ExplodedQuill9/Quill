@@ -5,6 +5,7 @@ import com.quill.punchlock.data.PunchController
 import com.quill.punchlock.data.PunchFix101
 import com.quill.punchlock.data.PunchFix104
 import com.quill.punchlock.data.PunchFix106
+import com.quill.punchlock.data.PunchFix106b
 import com.quill.punchlock.data.PunchRepository
 
 class PunchLockApp : Application() {
@@ -18,6 +19,8 @@ class PunchLockApp : Application() {
         private set
     lateinit var fix106: PunchFix106
         private set
+    lateinit var fix106b: PunchFix106b
+        private set
 
     override fun onCreate() {
         super.onCreate()
@@ -28,6 +31,7 @@ class PunchLockApp : Application() {
         fix = PunchFix101(this, repository)
         fix104 = PunchFix104(this, repository)
         fix106 = PunchFix106(this, repository)
+        fix106b = PunchFix106b(this, repository)
         controller = PunchController(
             load = { repository.load() },
             save = { repository.save(it) },
@@ -40,6 +44,8 @@ class PunchLockApp : Application() {
         fix104.runStartup()
         // 1.0.6: shorten the seeded Dec 16 expense description (once; touches nothing else).
         fix106.runStartup()
+        // 1.0.6: Dec 17 punch-in 1:53 PM -> 1:45 PM ET, once; shift stays open.
+        fix106b.runStartup()
         repository.ensureMirror()
     }
 
