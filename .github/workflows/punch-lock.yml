@@ -71,21 +71,22 @@ jobs:
           JAR=robolectric-deps/android-all-instrumented-15-robolectric-12650502-i7.jar
           PATHP=org/robolectric/android-all-instrumented/15-robolectric-12650502-i7/android-all-instrumented-15-robolectric-12650502-i7.jar
           if [ ! -s "$JAR" ]; then
-            for base in https://repo1.maven.org/maven2 https://maven-central.storage-download.googleapis.com/maven2; do
-              for i in 1 2 3; do
-                if curl -fsSL --retry 2 -o "$JAR" "$base/$PATHP"; then break 2; fi
-                sleep 10
+            for base in https://repo1.maven.org/maven2 https://maven-central.storage-download.googleapis.com/maven2 https://repo.maven.apache.org/maven2; do
+              for i in 1 2 3 4 5; do
+                rm -f "$JAR"
+                if curl -fL --retry 3 --retry-all-errors --retry-delay 5 -o "$JAR" "$base/$PATHP" && [ -s "$JAR" ]; then
+                  break 2
+                fi
+                sleep $((i * 8))
               done
             done
           fi
-          ls -la robolectric-deps || true
+          test -s "$JAR"
+          ls -la robolectric-deps
       - name: Run unit tests
         run: |
-          if [ -s robolectric-deps/android-all-instrumented-15-robolectric-12650502-i7.jar ]; then
-            ./gradlew --no-daemon testDebugUnitTest testReleaseUnitTest --stacktrace -Drobolectric.dependency.dir="$PWD/robolectric-deps"
-          else
-            ./gradlew --no-daemon testDebugUnitTest testReleaseUnitTest --stacktrace
-          fi
+          ./gradlew --no-daemon testDebugUnitTest testReleaseUnitTest --stacktrace \
+            -Drobolectric.dependency.dir="$PWD/robolectric-deps"
 
       - name: Upload unit test results
         if: always()
