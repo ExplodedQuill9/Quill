@@ -55,6 +55,13 @@ class PunchRepository(context: Context) {
         com.quill.punchlock.diag.PhoneFiles.mirrorPunches(appContext, rawJson())
     }
 
+    /** 1.0.6: last mileage rate the user saved with; null if never saved. */
+    fun lastRate(): Double? = if (prefs.contains(KEY_RATE)) prefs.getFloat(KEY_RATE, 0.76f).toDouble() else null
+
+    fun saveLastRate(rate: Double) {
+        if (rate > 0) prefs.edit().putFloat(KEY_RATE, rate.toFloat()).commit()
+    }
+
     fun openSegment(store: PunchStore = load()): Pair<DayRecord, Segment>? {
         for (day in store.days.values) {
             for (seg in day.segments) {
@@ -100,6 +107,8 @@ class PunchRepository(context: Context) {
             o.put("amount", e.amount)
             if (e.note != null) o.put("note", e.note)
             if (e.userAdded) o.put("userAdded", true)
+            if (e.startOdometer != null) o.put("startOdometer", e.startOdometer)
+            if (e.endOdometer != null) o.put("endOdometer", e.endOdometer)
             expenses.put(o)
         }
         root.put("expenses", expenses)
@@ -144,6 +153,8 @@ class PunchRepository(context: Context) {
                 amount = o.optDouble("amount", 0.0),
                 note = if (o.has("note") && !o.isNull("note")) o.optString("note") else null,
                 userAdded = o.optBoolean("userAdded", false),
+                startOdometer = if (o.has("startOdometer") && !o.isNull("startOdometer")) o.optDouble("startOdometer") else null,
+                endOdometer = if (o.has("endOdometer") && !o.isNull("endOdometer")) o.optDouble("endOdometer") else null,
             )
         }
         return PunchStore(
@@ -158,5 +169,7 @@ class PunchRepository(context: Context) {
     companion object {
         private const val PREFS = "punch_lock_v1"
         private const val KEY = "store"
+
+        private const val KEY_RATE = "last_expense_rate"
     }
 }

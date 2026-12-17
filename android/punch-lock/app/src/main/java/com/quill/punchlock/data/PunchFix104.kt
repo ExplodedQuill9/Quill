@@ -53,7 +53,7 @@ class PunchFix104(context: Context, private val repository: PunchRepository) {
         const val SEGMENT_ID = "fix104-dec16"
         const val EXPENSE_ID = "expense-dec16-winchout"
         const val EXPENSE_DESCRIPTION =
-            "Winch-out in personal vehicle (2009 F-150), incl. 20 min standby patrol + drive home"
+            "Winch-out in personal vehicle (2009 F-150)"
         const val EXPENSE_MILES = 61.2
         const val EXPENSE_RATE = 0.76
         const val EXPENSE_AMOUNT = 46.51

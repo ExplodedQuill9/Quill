@@ -43,7 +43,7 @@ class PunchFix104Test {
         assertEquals(1, out.expenses.size)
         val e = out.expenses[0]
         assertEquals("2026-12-16", e.date)
-        assertEquals("Winch-out in personal vehicle (2009 F-150), incl. 20 min standby patrol + drive home", e.description)
+        assertEquals("Winch-out in personal vehicle (2009 F-150)", e.description)
         assertEquals(61.2, e.miles, 0.0001)
         assertEquals(0.76, e.rate, 0.0001)
         assertEquals(46.51, e.amount, 0.0001)

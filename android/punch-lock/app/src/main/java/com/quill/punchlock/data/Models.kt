@@ -27,6 +27,9 @@ data class Expense(
     val amount: Double,
     val note: String? = null,
     val userAdded: Boolean = false,
+    /** 1.0.6: odometer readings entered with Add expense; null for older expenses. */
+    val startOdometer: Double? = null,
+    val endOdometer: Double? = null,
 )
 
 data class PunchStore(

@@ -30,7 +30,7 @@ import java.util.Calendar
 import java.util.Locale
 
 /**
- * Punch Lock 1.0.5: Today tab (punch button, today's punches and expenses) and History tab
+ * Punch Lock 1.0.6: Today tab (punch button, today's punches and expenses) and History tab
  * (browse any Sun-Sat week). "+ Add expense" on both. Punches cannot be edited or deleted.
  */
 class MainActivity : AppCompatActivity() {
@@ -51,6 +51,17 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        // 1.0.6: Android 15+ draws edge-to-edge; keep the header below the status bar and
+        // the content above the navigation bar.
+        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(binding.root) { v, insets ->
+            val bars = insets.getInsets(
+                androidx.core.view.WindowInsetsCompat.Type.systemBars() or
+                    androidx.core.view.WindowInsetsCompat.Type.displayCutout(),
+            )
+            v.setPadding(v.paddingLeft, bars.top + dp(10), v.paddingRight, bars.bottom + dp(8))
+            insets
+        }
+        androidx.core.view.ViewCompat.requestApplyInsets(binding.root)
 
         binding.punchBtn.setOnClickListener { onPunch() }
         binding.lockTodayBtn.setOnClickListener { onLockToday() }
@@ -230,11 +241,16 @@ class MainActivity : AppCompatActivity() {
     // ---------- Add / delete expense ----------
 
     private fun showAddExpenseDialog() {
+        val repo = PunchLockApp.instance.repository
         val pad = dp(20)
         val form = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(pad, dp(8), pad, 0)
+            setBackgroundColor(color(R.color.white))
+            setPadding(pad, dp(4), pad, dp(4))
         }
+        val decimal = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+
+        // Date: defaults to today, tap to change.
         val chosen = Calendar.getInstance()
         val dateBtn = Button(this).apply {
             isAllCaps = false
@@ -244,7 +260,7 @@ class MainActivity : AppCompatActivity() {
             setBackgroundResource(R.drawable.bg_tab_off)
         }
         fun refreshDate() {
-            dateBtn.text = "Date: ${longDate(chosen)}  (tap to change)"
+            dateBtn.text = "Date: ${longDate(chosen)}\n(today by default, tap to change)"
         }
         refreshDate()
         dateBtn.setOnClickListener {
@@ -254,65 +270,161 @@ class MainActivity : AppCompatActivity() {
                 chosen.get(Calendar.YEAR), chosen.get(Calendar.MONTH), chosen.get(Calendar.DAY_OF_MONTH),
             ).show()
         }
-        val desc = field("Description", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES)
-        val miles = field("Miles (optional)", InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL)
-        val rateLabel = TextView(this).apply {
-            text = "Rate per mile ($), used when miles are entered"
-            setTextColor(color(R.color.text_sub))
-            textSize = 13f
-            setPadding(dp(4), dp(8), 0, 0)
-        }
-        val rate = field("Rate per mile ($)", InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL).apply {
-            setText(String.format(Locale.US, "%.2f", ExpenseMath.DEFAULT_RATE))
-        }
-        val amount = field("Amount ($)", InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL)
-        val preview = TextView(this).apply {
+
+        val desc = labeledField("Description", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES)
+        val start = labeledField("Start odometer", decimal, "start odometer")
+        val end = labeledField("End odometer", decimal, "end odometer")
+        start.second.id = R.id.expenseStartOdometer
+        end.second.id = R.id.expenseEndOdometer
+        val odoRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        odoRow.addView(start.first, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(8) })
+        odoRow.addView(end.first, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(8) })
+
+        val lastEnd = ExpenseMath.lastEndOdometer(repo.load().expenses)
+        if (lastEnd != null) start.second.setText(ExpenseMath.fmtOdo(lastEnd))
+
+        val rate = labeledField("Rate per mile ($)", decimal)
+        val remembered = repo.lastRate() ?: ExpenseMath.lastRate(repo.load().expenses)
+        rate.second.setText(String.format(Locale.US, "%.2f", remembered))
+
+        val milesOut = TextView(this).apply {
+            id = R.id.expenseMilesOut
             setTextColor(color(R.color.text_main))
-            textSize = 16f
+            textSize = 18f
             setTypeface(typeface, Typeface.BOLD)
-            setPadding(0, dp(8), 0, 0)
+            setPadding(0, dp(10), 0, 0)
         }
-        fun refreshMode() {
-            val byMiles = !miles.text.isNullOrBlank()
-            rate.isEnabled = byMiles
-            amount.isEnabled = !byMiles
-            if (byMiles) {
-                val m = ExpenseMath.parseNumber(miles.text?.toString())
-                val r = if (rate.text.isNullOrBlank()) ExpenseMath.DEFAULT_RATE else ExpenseMath.parseNumber(rate.text?.toString())
-                preview.text = if (m != null && r != null) "Amount: ${fmt1(m)} mi x ${money(r)}/mi = ${money(ExpenseMath.amountForMiles(m, r))}" else "Amount: enter miles and rate"
-            } else {
-                preview.text = "No miles: type the amount."
+        val amountOut = TextView(this).apply {
+            id = R.id.expenseAmountOut
+            setTextColor(color(R.color.money))
+            textSize = 18f
+            setTypeface(typeface, Typeface.BOLD)
+            setPadding(0, dp(2), 0, 0)
+        }
+        val errorOut = TextView(this).apply {
+            id = R.id.expenseErrorOut
+            setTextColor(color(R.color.delete))
+            textSize = 15f
+            setTypeface(typeface, Typeface.BOLD)
+            setPadding(0, dp(4), 0, 0)
+            visibility = View.GONE
+        }
+
+        val manual = labeledField("Amount ($)", decimal)
+        manual.first.visibility = View.GONE
+        var manualMode = false
+        val manualToggle = TextView(this).apply {
+            id = R.id.expenseManualToggle
+            text = "Manual amount instead (non-mileage expense)"
+            setTextColor(color(R.color.ink_soft))
+            textSize = 14f
+            paintFlags = paintFlags or android.graphics.Paint.UNDERLINE_TEXT_FLAG
+            setPadding(0, dp(14), 0, dp(6))
+            isClickable = true
+            isFocusable = true
+        }
+
+        fun refreshPreview() {
+            if (manualMode) {
+                milesOut.visibility = View.GONE
+                amountOut.text = "Manual amount (no mileage)"
+                amountOut.setTextColor(color(R.color.text_main))
+                errorOut.visibility = View.GONE
+                return
             }
+            milesOut.visibility = View.VISIBLE
+            amountOut.setTextColor(color(R.color.money))
+            val p = ExpenseMath.previewOdometer(
+                start.second.text?.toString(), end.second.text?.toString(), rate.second.text?.toString(),
+            )
+            milesOut.text = "Miles: ${p.milesText}"
+            amountOut.text = p.amountText
+            errorOut.text = p.error ?: ""
+            errorOut.visibility = if (p.error == null) View.GONE else View.VISIBLE
         }
         val watcher = object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
             override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
-            override fun afterTextChanged(s: Editable?) = refreshMode()
+            override fun afterTextChanged(s: Editable?) = refreshPreview()
         }
-        miles.addTextChangedListener(watcher)
-        rate.addTextChangedListener(watcher)
-        refreshMode()
-        listOf<View>(dateBtn, desc, miles, rateLabel, rate, amount, preview).forEach { form.addView(it) }
+        start.second.addTextChangedListener(watcher)
+        end.second.addTextChangedListener(watcher)
+        rate.second.addTextChangedListener(watcher)
 
-        val dialog = AlertDialog.Builder(this)
-            .setTitle("Add expense")
-            .setView(form)
+        manualToggle.setOnClickListener {
+            manualMode = !manualMode
+            val odoVis = if (manualMode) View.GONE else View.VISIBLE
+            odoRow.visibility = odoVis
+            rate.first.visibility = odoVis
+            manual.first.visibility = if (manualMode) View.VISIBLE else View.GONE
+            manualToggle.text = if (manualMode) "Use odometer instead" else "Manual amount instead (non-mileage expense)"
+            refreshPreview()
+        }
+        refreshPreview()
+
+        listOf<View>(
+            dateBtn, desc.first, odoRow, rate.first, manual.first, milesOut, amountOut, errorOut, manualToggle,
+        ).forEach { form.addView(it) }
+        val scroll = android.widget.ScrollView(this).apply {
+            setBackgroundColor(color(R.color.white))
+            addView(form)
+        }
+
+        val title = TextView(this).apply {
+            text = "Add expense"
+            setTextColor(color(R.color.text_main))
+            textSize = 22f
+            setTypeface(typeface, Typeface.BOLD)
+            setBackgroundColor(color(R.color.white))
+            setPadding(pad + dp(4), dp(20), pad, dp(8))
+        }
+
+        // Light dialog theme so the dialog stays white with dark text even when the phone is in dark mode.
+        val dialog = AlertDialog.Builder(this, R.style.Theme_PunchLock_LightDialog)
+            .setCustomTitle(title)
+            .setView(scroll)
             .setPositiveButton("Save", null)
-            .setNegativeButton(android.R.string.cancel, null)
+            .setNegativeButton("Cancel", null)
             .create()
         dialog.setOnShowListener {
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                when (val res = ExpenseMath.compute(
-                    desc.text?.toString().orEmpty(),
-                    miles.text?.toString(),
-                    rate.text?.toString(),
-                    amount.text?.toString(),
-                )) {
-                    is ExpenseMath.Result.Error -> Toast.makeText(this, res.message, Toast.LENGTH_LONG).show()
+            dialog.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(color(R.color.white)))
+            val save = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+            val cancel = dialog.getButton(AlertDialog.BUTTON_NEGATIVE)
+            for (b in listOf(save, cancel)) {
+                b.isAllCaps = false
+                b.textSize = 16f
+                b.setTypeface(b.typeface, Typeface.BOLD)
+            }
+            cancel.setTextColor(color(R.color.text_main))
+            // Save: dark filled button with white text, clearly visible on the white dialog.
+            save.setTextColor(color(R.color.white))
+            save.backgroundTintList = null
+            save.background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(color(R.color.ink))
+                cornerRadius = dp(8).toFloat()
+            }
+            save.minWidth = 0
+            save.minimumWidth = 0
+            save.setPadding(dp(24), dp(8), dp(24), dp(8))
+            (save.layoutParams as? android.view.ViewGroup.MarginLayoutParams)?.marginStart = dp(8)
+            save.setOnClickListener {
+                val d = desc.second.text?.toString().orEmpty()
+                val res = if (manualMode) ExpenseMath.computeManual(d, manual.second.text?.toString())
+                    else ExpenseMath.computeOdometer(
+                        d, start.second.text?.toString(), end.second.text?.toString(), rate.second.text?.toString(),
+                    )
+                when (res) {
+                    is ExpenseMath.Result.Error -> {
+                        errorOut.text = res.message
+                        errorOut.visibility = View.VISIBLE
+                        Toast.makeText(this, res.message, Toast.LENGTH_LONG).show()
+                    }
                     is ExpenseMath.Result.Ok -> {
                         PunchLockApp.instance.controller.addExpense(
-                            TimeMath.dateKey(chosen), desc.text.toString(), res.miles, res.rate, res.amount,
+                            TimeMath.dateKey(chosen), d, res.miles, res.rate, res.amount,
+                            res.startOdometer, res.endOdometer,
                         )
+                        if (!manualMode) repo.saveLastRate(res.rate)
                         Toast.makeText(this, "Expense saved: ${money(res.amount)}", Toast.LENGTH_SHORT).show()
                         dialog.dismiss()
                         renderAll()
@@ -321,6 +433,27 @@ class MainActivity : AppCompatActivity() {
             }
         }
         dialog.show()
+    }
+
+    /** Label above a field (always readable) plus the field itself. */
+    private fun labeledField(label: String, type: Int, hint: String? = null): Pair<LinearLayout, EditText> {
+        val edit = field(hint ?: label, type).apply {
+            setTextColor(color(R.color.text_main))
+            setHintTextColor(color(R.color.text_sub))
+            backgroundTintList = android.content.res.ColorStateList.valueOf(color(R.color.ink))
+        }
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(8), 0, 0)
+        }
+        box.addView(TextView(this).apply {
+            text = label
+            setTextColor(color(R.color.text_main))
+            textSize = 14f
+            setTypeface(typeface, Typeface.BOLD)
+        })
+        box.addView(edit, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        return box to edit
     }
 
     private fun confirmDelete(e: Expense) {
@@ -347,7 +480,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun milesLine(e: Expense): String? {
         val parts = mutableListOf<String>()
-        if (e.miles > 0) parts += "${fmt1(e.miles)} mi x ${money(e.rate)}/mi"
+        val odo = ExpenseMath.odometerLine(e)
+        if (odo != null) parts += odo
+        else if (e.miles > 0) parts += "${fmt1(e.miles)} mi x ${money(e.rate)}/mi"
         if (!e.note.isNullOrBlank()) parts += e.note!!
         return if (parts.isEmpty()) null else parts.joinToString("\n")
     }

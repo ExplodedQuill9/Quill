@@ -88,7 +88,15 @@ class PunchController(
     }
 
     /** Adds a user-entered expense. Does not touch punches. */
-    fun addExpense(date: String, description: String, miles: Double, rate: Double, amount: Double): Expense {
+    fun addExpense(
+        date: String,
+        description: String,
+        miles: Double,
+        rate: Double,
+        amount: Double,
+        startOdometer: Double? = null,
+        endOdometer: Double? = null,
+    ): Expense {
         val e = Expense(
             id = "exp-" + newId(),
             date = date,
@@ -97,6 +105,8 @@ class PunchController(
             rate = rate,
             amount = amount,
             userAdded = true,
+            startOdometer = startOdometer,
+            endOdometer = endOdometer,
         )
         val store = load()
         save(store.copy(expenses = store.expenses + e))
