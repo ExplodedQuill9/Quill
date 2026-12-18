@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.PunchLock" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/ink</item>
+        <item name="colorPrimaryVariant">@color/ink_soft</item>
+        <item name="colorSecondary">@color/brass</item>
+        <item name="android:statusBarColor">@color/ink</item>
+        <item name="android:navigationBarColor">@color/ink</item>
+        <item name="android:windowBackground">@color/mist_top</item>
+    </style>
+    <!-- 1.0.6: Add expense dialog is always light, even when the phone uses dark mode. -->
+    <style name="Theme.PunchLock.LightDialog" parent="Theme.MaterialComponents.Light.Dialog.Alert">
+        <item name="colorSurface">@color/white</item>
+        <item name="android:background">@color/white</item>
+        <item name="android:windowBackground">@color/white</item>
+        <item name="android:textColorPrimary">@color/text_main</item>
+        <item name="android:textColorSecondary">@color/text_sub</item>
+        <item name="colorPrimary">@color/ink</item>
+        <item name="colorOnSurface">@color/text_main</item>
+        <item name="android:colorBackground">@color/white</item>
+    </style>
+</resources>

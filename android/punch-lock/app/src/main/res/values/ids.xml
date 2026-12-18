@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item name="expenseStartOdometer" type="id" />
+    <item name="expenseEndOdometer" type="id" />
+    <item name="expenseMilesOut" type="id" />
+    <item name="expenseAmountOut" type="id" />
+    <item name="expenseErrorOut" type="id" />
+    <item name="expenseManualToggle" type="id" />
+</resources>

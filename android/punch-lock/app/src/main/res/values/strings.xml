@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Punch Lock</string>
+    <string name="action_in">IN</string>
+    <string name="action_out">OUT</string>
+    <string name="tap_in">Tap IN to start</string>
+    <string name="tap_out">Tap OUT to stop</string>
+    <string name="week_meter_zero">This week: 0.00 / 40 h</string>
+    <string name="today">Today</string>
+    <string name="lock_today">Lock today</string>
+    <string name="unlock_today">Unlock today</string>
+    <string name="history">History</string>
+    <string name="prev_week">Previous week</string>
+    <string name="next_week">Next week</string>
+    <string name="no_punches_today">No punches yet today.</string>
+    <string name="expenses_title">Expenses</string>
+    <string name="no_expenses_week">No expenses this week.</string>
+    <string name="tab_today">Today</string>
+    <string name="tab_history">History</string>
+    <string name="add_expense">+ Add expense</string>
+    <string name="delete">Delete</string>
+    <string name="no_expenses_day">No expenses today.</string>
+</resources>
