@@ -150,32 +150,8 @@ jobs:
           force-avd-creation: true
           disable-animations: true
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
-          # android-emulator-runner executes each script line in a fresh shell,
-          # so keep the whole smoke flow in one bash -lc invocation.
-          script: >
-            bash -lc 'set -euo pipefail;
-            PKG=com.quill.punchlock.debug;
-            adb wait-for-device;
-            adb shell input keyevent KEYCODE_WAKEUP || true;
-            adb shell wm dismiss-keyguard || true;
-            adb shell settings put global window_animation_scale 0 || true;
-            adb shell settings put global transition_animation_scale 0 || true;
-            adb shell settings put global animator_duration_scale 0 || true;
-            cd "$GITHUB_WORKSPACE/android/punch-lock";
-            chmod +x gradlew;
-            if ! ./gradlew --no-daemon connectedDebugAndroidTest --stacktrace; then
-              echo "Retrying instrumented smoke after wake/unlock";
-              adb shell input keyevent KEYCODE_WAKEUP || true;
-              adb shell wm dismiss-keyguard || true;
-              adb shell am force-stop "$PKG" || true;
-              ./gradlew --no-daemon connectedDebugAndroidTest --stacktrace;
-            fi;
-            adb install -r app/build/outputs/apk/debug/app-debug.apk;
-            adb shell am start -n "$PKG/com.quill.punchlock.ui.MainActivity";
-            sleep 3;
-            adb shell dumpsys activity activities | grep -E "com.quill.punchlock" || true;
-            adb shell pm path "$PKG";
-            echo EMULATOR_INSTALL_OK'
+          # android-emulator-runner executes each script line in a fresh shell.
+          script: bash "$GITHUB_WORKSPACE/android/punch-lock/ci-emulator-smoke.sh"
 
       - name: Upload debug APK
         if: always()
