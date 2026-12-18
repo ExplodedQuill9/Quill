@@ -66,7 +66,7 @@ jobs:
           key: robolectric-android-all-15-12650502-i7
       - name: Fetch Robolectric android-all jar (Maven Central mirror fallback)
         run: |
-          set -uo pipefail
+          set -euo pipefail
           mkdir -p robolectric-deps
           JAR=robolectric-deps/android-all-instrumented-15-robolectric-12650502-i7.jar
           PATHP=org/robolectric/android-all-instrumented/15-robolectric-12650502-i7/android-all-instrumented-15-robolectric-12650502-i7.jar
@@ -84,9 +84,12 @@ jobs:
           test -s "$JAR"
           ls -la robolectric-deps
       - name: Run unit tests
+        env:
+          ROBOLECTRIC_DEPENDENCY_DIR: ${{ github.workspace }}/android/punch-lock/robolectric-deps
         run: |
+          test -s "$ROBOLECTRIC_DEPENDENCY_DIR/android-all-instrumented-15-robolectric-12650502-i7.jar"
           ./gradlew --no-daemon testDebugUnitTest testReleaseUnitTest --stacktrace \
-            -Drobolectric.dependency.dir="$PWD/robolectric-deps"
+            -Drobolectric.dependency.dir="$ROBOLECTRIC_DEPENDENCY_DIR"
 
       - name: Upload unit test results
         if: always()
@@ -297,16 +300,14 @@ jobs:
             ### Install on phone
             1. On the phone browser, open this release and tap **punch-lock-${{ steps.ver.outputs.version }}.apk**.
             2. Allow **Install unknown apps** for your browser if prompted.
-            3. Open Punch Lock → allow **Display over other apps** for the floating IN/OUT bubble.
-            4. Optionally allow notifications (keeps the overlay service alive).
+            3. Open Punch Lock and use the center IN / OUT control.
 
             ### Features
             - Center IN ↔ OUT toggle only (no post-punch time edits)
             - Split shifts / call-ins, off-duty gaps shown, van wait counts
-            - Sunday–Saturday weeks with ~40h meter
-            - Share today or full week as plain text
-            - Wednesday auto-clear of the prior week
-            - Floating SYSTEM_ALERT_WINDOW overlay with live shift timer
+            - Sunday–Saturday weeks with ~40h meter, plus a History tab for earlier weeks
+            - Expenses with odometer start/end (miles × remembered rate) or a manual amount
+            - Local-first: punches and expenses stay on the phone
 
             Direct APK: https://github.com/${{ github.repository }}/releases/download/punch-lock-v${{ steps.ver.outputs.version }}/punch-lock-${{ steps.ver.outputs.version }}.apk
           files: android/punch-lock/punch-lock-${{ steps.ver.outputs.version }}.apk

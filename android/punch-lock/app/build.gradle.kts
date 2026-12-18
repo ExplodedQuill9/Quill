@@ -62,6 +62,25 @@ android {
     }
     testOptions {
         unitTests.isIncludeAndroidResources = true
+        // Robolectric reads robolectric.dependency.dir from the test JVM, not from a
+        // Gradle -D flag. Pin the local android-all jar so CI does not hit Maven 429s.
+        unitTests.all { test ->
+            val configured = listOfNotNull(
+                project.findProperty("robolectric.dependency.dir") as String?,
+                System.getProperty("robolectric.dependency.dir"),
+                System.getenv("ROBOLECTRIC_DEPENDENCY_DIR"),
+            ).firstOrNull { it.isNotBlank() }
+            val defaultDir = rootProject.projectDir.resolve("robolectric-deps")
+            val jarName = "android-all-instrumented-15-robolectric-12650502-i7.jar"
+            val dir = when {
+                !configured.isNullOrBlank() -> rootProject.file(configured)
+                defaultDir.resolve(jarName).isFile -> defaultDir
+                else -> null
+            }
+            if (dir != null) {
+                test.systemProperty("robolectric.dependency.dir", dir.absolutePath)
+            }
+        }
     }
     buildFeatures {
         viewBinding = true

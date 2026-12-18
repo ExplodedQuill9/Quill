@@ -11,4 +11,4 @@ android/punch-lock/**/build/
 *.jks
 *.keystore
 android/punch-lock/keystore/
-android/punch-lock/keystore/
+android/punch-lock/robolectric-deps/

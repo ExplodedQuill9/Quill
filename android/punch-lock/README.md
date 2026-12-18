@@ -4,11 +4,10 @@ Local-first on-duty punch clock for Amazon DSP fleet work. Data stays on the pho
 
 ## Install
 
-1. Download the signed APK from the latest [GitHub Release](https://github.com/ExplodedQuill9/Quill/releases/tag/punch-lock-v1.0.0):
-   - Direct: https://github.com/ExplodedQuill9/Quill/releases/download/punch-lock-v1.0.0/punch-lock-1.0.0.apk
+1. Download the signed APK from the latest Punch Lock GitHub Release:
+   https://github.com/ExplodedQuill9/Quill/releases
 2. On Android, allow **Install unknown apps** for the browser/file app that opens the APK.
-3. Open **Punch Lock** and grant **Display over other apps** so the floating IN/OUT bubble can sit over Maps / Flex / etc.
-4. Allow notifications if prompted (keeps the overlay foreground service alive).
+3. Open **Punch Lock** and use the center **IN** / **OUT** control.
 
 Works on Android 8+ (`minSdk 26`), including Android 15 (Fossibot F113, Galaxy S25).
 
@@ -19,9 +18,8 @@ Works on Android 8+ (`minSdk 26`), including Android 15 (Fossibot F113, Galaxy S
 - Off-duty gaps shown; only on-duty blocks count (van wait included)
 - No post-punch time edits
 - Sunday–Saturday weeks with progress toward ~40 hours
-- Share today or the full week as plain text
-- Prior week auto-deletes starting Wednesday
-- Floating overlay bubble (`SYSTEM_ALERT_WINDOW`) with live running shift timer
+- History tab to browse earlier weeks (punches and expenses are kept)
+- Expenses: start/end odometer with live miles and automatic amount (miles × remembered rate), or a manual amount
 
 ## Signing secrets (repo maintainers)
 
@@ -47,6 +45,9 @@ export SIGNING_KEY_PASSWORD=...
 ./gradlew test assembleRelease
 ```
 
+Unit tests use Robolectric. If Maven Central rate-limits the android-all jar, place
+`android-all-instrumented-15-robolectric-12650502-i7.jar` in `robolectric-deps/` and rerun tests.
+
 ## CI
 
-`.github/workflows/punch-lock.yml` runs unit tests, an API 35 emulator smoke install, then publishes `punch-lock-1.0.0.apk` to the `punch-lock-v1.0.0` GitHub Release.
+`.github/workflows/punch-lock.yml` runs unit tests, an API 35 emulator smoke install, then publishes the signed `punch-lock-<version>.apk` as a workflow artifact and GitHub Release.
