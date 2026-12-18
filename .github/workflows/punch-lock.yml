@@ -156,14 +156,21 @@ jobs:
             bash -lc 'set -euo pipefail;
             PKG=com.quill.punchlock.debug;
             adb wait-for-device;
-            adb shell appops set "$PKG" SYSTEM_ALERT_WINDOW allow || true;
-            adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS || true;
+            adb shell input keyevent KEYCODE_WAKEUP || true;
+            adb shell wm dismiss-keyguard || true;
+            adb shell settings put global window_animation_scale 0 || true;
+            adb shell settings put global transition_animation_scale 0 || true;
+            adb shell settings put global animator_duration_scale 0 || true;
             cd "$GITHUB_WORKSPACE/android/punch-lock";
             chmod +x gradlew;
-            ./gradlew --no-daemon connectedDebugAndroidTest --stacktrace;
+            if ! ./gradlew --no-daemon connectedDebugAndroidTest --stacktrace; then
+              echo "Retrying instrumented smoke after wake/unlock";
+              adb shell input keyevent KEYCODE_WAKEUP || true;
+              adb shell wm dismiss-keyguard || true;
+              adb shell am force-stop "$PKG" || true;
+              ./gradlew --no-daemon connectedDebugAndroidTest --stacktrace;
+            fi;
             adb install -r app/build/outputs/apk/debug/app-debug.apk;
-            adb shell appops set "$PKG" SYSTEM_ALERT_WINDOW allow || true;
-            adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS || true;
             adb shell am start -n "$PKG/com.quill.punchlock.ui.MainActivity";
             sleep 3;
             adb shell dumpsys activity activities | grep -E "com.quill.punchlock" || true;
