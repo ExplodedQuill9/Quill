@@ -6,4 +6,10 @@
     <item name="expenseAmountOut" type="id" />
     <item name="expenseErrorOut" type="id" />
     <item name="expenseManualToggle" type="id" />
+    <item name="companyPaidField" type="id" />
+    <item name="expenseGallons" type="id" />
+    <item name="expensePricePerGallon" type="id" />
+    <item name="expenseReceiptDetails" type="id" />
+    <item name="expenseCompanyPaid" type="id" />
+    <item name="receiptReviewNote" type="id" />
 </resources>

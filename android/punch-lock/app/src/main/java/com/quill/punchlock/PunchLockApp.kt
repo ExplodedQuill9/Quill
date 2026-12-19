@@ -7,6 +7,8 @@ import com.quill.punchlock.data.PunchFix104
 import com.quill.punchlock.data.PunchFix106
 import com.quill.punchlock.data.PunchFix106b
 import com.quill.punchlock.data.PunchFix107
+import com.quill.punchlock.data.PunchFix109
+import com.quill.punchlock.data.PunchFix110
 import com.quill.punchlock.data.PunchRepository
 
 class PunchLockApp : Application() {
@@ -24,6 +26,10 @@ class PunchLockApp : Application() {
         private set
     lateinit var fix107: PunchFix107
         private set
+    lateinit var fix109: PunchFix109
+        private set
+    lateinit var fix110: PunchFix110
+        private set
 
     override fun onCreate() {
         super.onCreate()
@@ -36,6 +42,8 @@ class PunchLockApp : Application() {
         fix106 = PunchFix106(this, repository)
         fix106b = PunchFix106b(this, repository)
         fix107 = PunchFix107(this, repository)
+        fix109 = PunchFix109(this, repository)
+        fix110 = PunchFix110(this, repository)
         controller = PunchController(
             load = { repository.load() },
             save = { repository.save(it) },
@@ -52,6 +60,10 @@ class PunchLockApp : Application() {
         fix106b.runStartup()
         // 1.0.7: backfill Sun Dec 13 and Mon Dec 14 shifts (once; only days with no punches).
         fix107.runStartup()
+        // 1.0.9: scanned fuel receipt saved as a mileage amount -> receipt total, company paid = total (once).
+        fix109.runStartup()
+        // 1.0.10: separate the Dec 16 and Dec 17 personal-vehicle winch-outs as guaranteed OT (once).
+        fix110.runStartup()
         repository.ensureMirror()
     }
 

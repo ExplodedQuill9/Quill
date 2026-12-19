@@ -73,6 +73,9 @@ class PunchRepository(context: Context) {
 
     fun newId(): String = "${System.currentTimeMillis().toString(36)}-${UUID.randomUUID().toString().take(6)}"
 
+    private fun num(o: JSONObject, key: String): Double? =
+        if (o.has(key) && !o.isNull(key)) o.optDouble(key).takeIf { !it.isNaN() } else null
+
     private fun encode(store: PunchStore): String {
         val root = JSONObject()
         root.put("workerName", store.workerName)
@@ -90,6 +93,7 @@ class PunchRepository(context: Context) {
                 s.put("id", seg.id)
                 s.put("inAt", seg.inAt)
                 if (seg.outAt != null) s.put("outAt", seg.outAt)
+                if (seg.kind != PunchKind.REGULAR) s.put("kind", seg.kind.name)
                 segs.put(s)
             }
             d.put("segments", segs)
@@ -109,6 +113,11 @@ class PunchRepository(context: Context) {
             if (e.userAdded) o.put("userAdded", true)
             if (e.startOdometer != null) o.put("startOdometer", e.startOdometer)
             if (e.endOdometer != null) o.put("endOdometer", e.endOdometer)
+            if (e.companyPaid != null) o.put("companyPaid", e.companyPaid)
+            if (e.gallons != null) o.put("gallons", e.gallons)
+            if (e.pricePerGallon != null) o.put("pricePerGallon", e.pricePerGallon)
+            if (!e.receiptDetails.isNullOrBlank()) o.put("receiptDetails", e.receiptDetails)
+            if (!e.receiptImage.isNullOrBlank()) o.put("receiptImage", e.receiptImage)
             expenses.put(o)
         }
         root.put("expenses", expenses)
@@ -131,6 +140,7 @@ class PunchRepository(context: Context) {
                     id = s.getString("id"),
                     inAt = s.getLong("inAt"),
                     outAt = if (s.has("outAt") && !s.isNull("outAt")) s.getLong("outAt") else null,
+                    kind = PunchKind.fromStored(if (s.has("kind") && !s.isNull("kind")) s.optString("kind") else null),
                 )
             }
             days[key] = DayRecord(
@@ -155,6 +165,11 @@ class PunchRepository(context: Context) {
                 userAdded = o.optBoolean("userAdded", false),
                 startOdometer = if (o.has("startOdometer") && !o.isNull("startOdometer")) o.optDouble("startOdometer") else null,
                 endOdometer = if (o.has("endOdometer") && !o.isNull("endOdometer")) o.optDouble("endOdometer") else null,
+                companyPaid = num(o, "companyPaid"),
+                gallons = num(o, "gallons"),
+                pricePerGallon = num(o, "pricePerGallon"),
+                receiptDetails = if (o.has("receiptDetails") && !o.isNull("receiptDetails")) o.optString("receiptDetails") else null,
+                receiptImage = if (o.has("receiptImage") && !o.isNull("receiptImage")) o.optString("receiptImage") else null,
             )
         }
         return PunchStore(

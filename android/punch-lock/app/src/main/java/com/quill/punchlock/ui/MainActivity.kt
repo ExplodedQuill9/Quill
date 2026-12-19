@@ -39,6 +39,13 @@ class MainActivity : AppCompatActivity() {
     private var weekOffset = 0
     private var lastPunchAt = 0L
     private var showHistory = false
+    private var showExpenses = false
+
+    // 1.0.8 receipt capture
+    private var pendingCapture: java.io.File? = null
+    private var pendingCapturePath: String? = null
+    private lateinit var takePicture: androidx.activity.result.ActivityResultLauncher<android.net.Uri>
+    private lateinit var pickImage: androidx.activity.result.ActivityResultLauncher<String>
 
     private val tick = object : Runnable {
         override fun run() {
@@ -64,13 +71,20 @@ class MainActivity : AppCompatActivity() {
         androidx.core.view.ViewCompat.requestApplyInsets(binding.root)
 
         binding.punchBtn.setOnClickListener { onPunch() }
+        binding.winchBtn.setOnClickListener { onWinch() }
         binding.lockTodayBtn.setOnClickListener { onLockToday() }
+        registerReceiptLaunchers()
         binding.addExpenseBtn.setOnClickListener { showAddExpenseDialog() }
-        binding.tabToday.setOnClickListener { showHistory = false; renderAll() }
-        binding.tabHistory.setOnClickListener { showHistory = true; renderAll() }
+        binding.menuBtn.setOnClickListener { showMenu() }
+        binding.scanReceiptBtn.setOnClickListener { showScanChoice() }
+        binding.expensesBackBtn.setOnClickListener { showExpenses = false; renderAll() }
+        binding.tabToday.setOnClickListener { showHistory = false; showExpenses = false; renderAll() }
+        binding.tabHistory.setOnClickListener { showHistory = true; showExpenses = false; renderAll() }
         binding.prevWeekBtn.setOnClickListener { weekOffset -= 1; renderHistory() }
         binding.nextWeekBtn.setOnClickListener { weekOffset += 1; renderHistory() }
         showHistory = savedInstanceState?.getBoolean("showHistory") ?: false
+        showExpenses = savedInstanceState?.getBoolean("showExpenses") ?: false
+        pendingCapturePath = savedInstanceState?.getString("pendingCapturePath")
         weekOffset = savedInstanceState?.getInt("weekOffset") ?: 0
         renderAll()
     }
@@ -79,6 +93,8 @@ class MainActivity : AppCompatActivity() {
         super.onSaveInstanceState(outState)
         outState.putBoolean("showHistory", showHistory)
         outState.putInt("weekOffset", weekOffset)
+        outState.putBoolean("showExpenses", showExpenses)
+        pendingCapturePath?.let { outState.putString("pendingCapturePath", it) }
     }
 
     override fun onStart() {
@@ -101,6 +117,65 @@ class MainActivity : AppCompatActivity() {
         renderAll()
     }
 
+    /**
+     * 1.0.10 secondary button:
+     *  - off duty: Winch In (asks personal vs company vehicle)
+     *  - on a winch-out: Switch to Regular Shift (ends the winch-out and starts a regular shift now)
+     *  - on a regular shift: Switch to Winch-Out (asks vehicle, ends the shift and starts the winch-out now)
+     */
+    private fun onWinch() {
+        val now = System.currentTimeMillis()
+        if (now - lastPunchAt < 700) return
+        lastPunchAt = now
+        val ctrl = PunchLockApp.instance.controller
+        val open = ctrl.openSegment()
+        if (open != null && open.second.kind.isWinch) {
+            val result = ctrl.switchWinchToRegular()
+            Toast.makeText(this, result.message, Toast.LENGTH_SHORT).show()
+            renderAll()
+            return
+        }
+        showWinchVehicleChoice(switchFromRegular = open != null)
+    }
+
+    private fun showWinchVehicleChoice(switchFromRegular: Boolean = false) {
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(color(R.color.white))
+            setPadding(dp(20), dp(8), dp(20), dp(8))
+        }
+        lateinit var d: AlertDialog
+        fun choice(label: String, tint: Int, kind: com.quill.punchlock.data.PunchKind) = Button(this).apply {
+            text = label
+            isAllCaps = false
+            textSize = 17f
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(color(R.color.white))
+            backgroundTintList = android.content.res.ColorStateList.valueOf(color(tint))
+            setOnClickListener {
+                d.dismiss()
+                val c = PunchLockApp.instance.controller
+                val result = if (switchFromRegular) c.switchRegularToWinch(kind) else c.winchIn(kind)
+                Toast.makeText(this@MainActivity, result.message, Toast.LENGTH_SHORT).show()
+                renderAll()
+            }
+        }
+        box.addView(
+            choice("Personal Vehicle (separate winch hours)", R.color.brass_deep, com.quill.punchlock.data.PunchKind.WINCH_PERSONAL_OT),
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(60)),
+        )
+        box.addView(
+            choice("Company Vehicle (Regular Time)", R.color.ink, com.quill.punchlock.data.PunchKind.WINCH_COMPANY),
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(60)).apply { topMargin = dp(10) },
+        )
+        d = lightDialog().setTitle(if (switchFromRegular) "Switch to winch-out" else "Start winch-out").setView(box).setNegativeButton("Cancel", null).create()
+        d.setOnShowListener {
+            d.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(color(R.color.white)))
+            d.getButton(AlertDialog.BUTTON_NEGATIVE)?.apply { isAllCaps = false; setTextColor(color(R.color.text_main)); setTypeface(typeface, Typeface.BOLD) }
+        }
+        d.show()
+    }
+
     private fun onLockToday() {
         val result = PunchLockApp.instance.controller.toggleLockToday()
         Toast.makeText(this, result.message, Toast.LENGTH_SHORT).show()
@@ -109,67 +184,333 @@ class MainActivity : AppCompatActivity() {
 
     private fun renderAll() {
         val store = PunchLockApp.instance.repository.load()
-        binding.todayPage.visibility = if (showHistory) View.GONE else View.VISIBLE
-        binding.historyPage.visibility = if (showHistory) View.VISIBLE else View.GONE
-        binding.tabToday.setBackgroundResource(if (showHistory) R.drawable.bg_tab_off else R.drawable.bg_tab_on)
-        binding.tabToday.setTextColor(color(if (showHistory) R.color.text_main else R.color.white))
-        binding.tabHistory.setBackgroundResource(if (showHistory) R.drawable.bg_tab_on else R.drawable.bg_tab_off)
-        binding.tabHistory.setTextColor(color(if (showHistory) R.color.white else R.color.text_main))
+        binding.todayPage.visibility = if (!showHistory && !showExpenses) View.VISIBLE else View.GONE
+        binding.historyPage.visibility = if (showHistory && !showExpenses) View.VISIBLE else View.GONE
+        binding.expensesPage.visibility = if (showExpenses) View.VISIBLE else View.GONE
+        val todayOn = !showHistory && !showExpenses
+        val historyOn = showHistory && !showExpenses
+        binding.tabToday.setBackgroundResource(if (todayOn) R.drawable.bg_tab_on else R.drawable.bg_tab_off)
+        binding.tabToday.setTextColor(color(if (todayOn) R.color.white else R.color.text_main))
+        binding.tabHistory.setBackgroundResource(if (historyOn) R.drawable.bg_tab_on else R.drawable.bg_tab_off)
+        binding.tabHistory.setTextColor(color(if (historyOn) R.color.white else R.color.text_main))
         renderClockOnly()
         renderToday(store)
         renderHistory()
+        renderExpenses(store)
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        if (showExpenses) {
+            showExpenses = false
+            renderAll()
+        } else {
+            super.onBackPressed()
+        }
+    }
+
+    // ---------- 1.0.8 menu, expenses page, receipts ----------
+
+    private fun lightDialog(): AlertDialog.Builder = AlertDialog.Builder(this, R.style.Theme_PunchLock_LightDialog)
+
+    private fun showMenu() {
+        val items = arrayOf("Expenses")
+        val d = lightDialog()
+            .setTitle("Menu")
+            .setItems(items) { _, which ->
+                if (which == 0) { showExpenses = true; renderAll() }
+            }
+            .setNegativeButton("Close", null)
+            .create()
+        d.setOnShowListener {
+            d.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(color(R.color.white)))
+        }
+        d.show()
+        d.listView?.post {
+            val lv = d.listView ?: return@post
+            for (i in 0 until lv.childCount) (lv.getChildAt(i) as? TextView)?.apply {
+                setTextColor(color(R.color.text_main)); textSize = 18f
+            }
+        }
+    }
+
+    private fun renderExpenses(store: PunchStore) {
+        val season = com.quill.punchlock.data.ExpenseSummary.season(store.expenses)
+        binding.seasonSummary.removeAllViews()
+        binding.seasonSummary.addView(row("Total expenses", money(season.total), null, size = 16f, valueColor = R.color.money))
+        binding.seasonSummary.addView(row("Company paid", money(season.companyPaid), null, size = 16f))
+        binding.seasonSummary.addView(divider())
+        binding.seasonSummary.addView(
+            row("Company owes", money(season.owed), "Total expenses minus company paid", bold = true, size = 18f, valueColor = R.color.money),
+        )
+        binding.allExpensesList.removeAllViews()
+        if (store.expenses.isEmpty()) {
+            binding.allExpensesList.addView(subText("No expenses yet."))
+        } else {
+            val sorted = store.expenses.withIndex().sortedWith(compareByDescending<IndexedValue<Expense>> { it.value.date }.thenByDescending { it.index })
+            for ((n, iv) in sorted.withIndex()) {
+                if (n > 0) binding.allExpensesList.addView(divider())
+                binding.allExpensesList.addView(expenseEntry(iv.value))
+            }
+        }
+    }
+
+    private fun expenseEntry(e: Expense): View {
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(6), 0, dp(6))
+        }
+        box.addView(row(TimeMath.formatDayLabel(TimeMath.parseDateKey(e.date)), "", null, bold = true, size = 14f))
+        val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        head.addView(row(e.description, money(e.amount), milesLine(e), bold = true, size = 16f, valueColor = R.color.money),
+            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        box.addView(head)
+
+        val extra = mutableListOf<String>()
+        if (e.gallons != null || e.pricePerGallon != null) {
+            val g = e.gallons?.let { "Gallons: " + String.format(Locale.US, "%.3f", it) }
+            val p = e.pricePerGallon?.let { "Price/gal: " + String.format(Locale.US, "$%.3f", it) }
+            extra += listOfNotNull(g, p).joinToString("   ")
+        }
+        if (!e.receiptDetails.isNullOrBlank()) extra += e.receiptDetails!!.trim()
+        if (extra.isNotEmpty()) box.addView(TextView(this).apply {
+            text = extra.joinToString("\n")
+            setTextColor(color(R.color.text_sub))
+            textSize = 14f
+            setPadding(0, dp(2), 0, dp(2))
+        })
+
+        box.addView(TextView(this).apply {
+            text = "Company paid: " + (e.companyPaid?.let { money(it) } ?: "—")
+            setTextColor(color(R.color.text_main))
+            textSize = 15f
+            setTypeface(typeface, Typeface.BOLD)
+            setPadding(0, dp(4), 0, dp(2))
+        })
+
+        val buttons = com.google.android.material.chip.ChipGroup(this).apply { isSingleLine = false }
+        fun smallBtn(label: String, tint: Int) = Button(this, null, com.google.android.material.R.attr.borderlessButtonStyle).apply {
+            text = label
+            isAllCaps = false
+            textSize = 14f
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(color(tint))
+        }
+        buttons.addView(smallBtn("Company paid", R.color.ink).apply { setOnClickListener { showCompanyPaidDialog(e) } })
+        buttons.addView(smallBtn("Edit", R.color.ink).apply { setOnClickListener { showAddExpenseDialog(existing = e) } })
+        if (e.userAdded) {
+            buttons.addView(smallBtn(getString(R.string.delete), R.color.delete).apply { setOnClickListener { confirmDelete(e) } })
+        }
+        box.addView(buttons)
+        return box
+    }
+
+    private fun showCompanyPaidDialog(e: Expense) {
+        val decimal = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+        val f = labeledField("Company paid ($)", decimal, "")
+        f.second.id = R.id.companyPaidField
+        e.companyPaid?.let { f.second.setText(fmt2(it)) }
+        val note = subText("What the company already paid toward this expense, such as fuel bought with the company card. Leave blank if nothing was paid.")
+        val form = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(color(R.color.white))
+            setPadding(dp(20), dp(4), dp(20), dp(4))
+            addView(TextView(this@MainActivity).apply {
+                text = e.description + "  " + money(e.amount)
+                setTextColor(color(R.color.text_main)); textSize = 16f
+            })
+            addView(f.first)
+            addView(note)
+        }
+        val err = TextView(this).apply { setTextColor(color(R.color.delete)); textSize = 15f; visibility = View.GONE }
+        form.addView(err)
+        val d = lightDialog().setTitle("Company paid").setView(form)
+            .setPositiveButton("Save", null).setNegativeButton("Cancel", null).create()
+        d.setOnShowListener {
+            d.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(color(R.color.white)))
+            styleDialogButtons(d)
+            d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val t = f.second.text?.toString()?.trim().orEmpty()
+                if (t.isEmpty()) {
+                    PunchLockApp.instance.controller.setCompanyPaid(e.id, null)
+                } else {
+                    val v = ExpenseMath.parseNumber(t)
+                    if (v == null) { err.text = "Company paid must be a dollar amount."; err.visibility = View.VISIBLE; return@setOnClickListener }
+                    PunchLockApp.instance.controller.setCompanyPaid(e.id, ExpenseMath.roundCents(v))
+                }
+                d.dismiss()
+                renderAll()
+            }
+        }
+        d.show()
+    }
+
+    private fun styleDialogButtons(d: AlertDialog) {
+        val save = d.getButton(AlertDialog.BUTTON_POSITIVE)
+        val cancel = d.getButton(AlertDialog.BUTTON_NEGATIVE)
+        for (b in listOfNotNull(save, cancel)) {
+            b.isAllCaps = false
+            b.textSize = 16f
+            b.setTypeface(b.typeface, Typeface.BOLD)
+        }
+        cancel?.setTextColor(color(R.color.text_main))
+        if (save != null) {
+            save.setTextColor(color(R.color.white))
+            save.backgroundTintList = null
+            save.background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(color(R.color.ink))
+                cornerRadius = dp(8).toFloat()
+            }
+            save.minWidth = 0
+            save.minimumWidth = 0
+            save.setPadding(dp(24), dp(8), dp(24), dp(8))
+            (save.layoutParams as? android.view.ViewGroup.MarginLayoutParams)?.marginStart = dp(8)
+        }
+    }
+
+    private fun registerReceiptLaunchers() {
+        takePicture = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.TakePicture()) { ok ->
+            val f = pendingCapture ?: pendingCapturePath?.let { java.io.File(it) }
+            if (ok && f != null && f.length() > 0) onReceiptImage(f) else f?.delete()
+        }
+        pickImage = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.GetContent()) { uri ->
+            if (uri != null) {
+                val f = com.quill.punchlock.data.ReceiptStore.newCaptureFile(this)
+                try {
+                    contentResolver.openInputStream(uri)?.use { input -> f.outputStream().use { input.copyTo(it) } }
+                    onReceiptImage(f)
+                } catch (_: Exception) {
+                    Toast.makeText(this, "Could not open that image.", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+
+    private fun showScanChoice() {
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(color(R.color.white))
+            setPadding(dp(20), dp(8), dp(20), dp(8))
+        }
+        lateinit var d: AlertDialog
+        fun choice(label: String, action: () -> Unit) = Button(this).apply {
+            text = label
+            isAllCaps = false
+            textSize = 17f
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(color(R.color.white))
+            backgroundTintList = android.content.res.ColorStateList.valueOf(color(R.color.ink))
+            setOnClickListener { d.dismiss(); action() }
+        }
+        box.addView(choice("Take photo of receipt") { launchCamera() }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(54)))
+        box.addView(choice("Choose a saved receipt image") { pickImage.launch("image/*") },
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(54)).apply { topMargin = dp(10) })
+        d = lightDialog().setTitle("Scan receipt").setView(box).setNegativeButton("Cancel", null).create()
+        d.setOnShowListener {
+            d.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(color(R.color.white)))
+            d.getButton(AlertDialog.BUTTON_NEGATIVE)?.apply { isAllCaps = false; setTextColor(color(R.color.text_main)); setTypeface(typeface, Typeface.BOLD) }
+        }
+        d.show()
+    }
+
+    private fun launchCamera() {
+        val f = com.quill.punchlock.data.ReceiptStore.newCaptureFile(this)
+        pendingCapture = f
+        pendingCapturePath = f.absolutePath
+        try {
+            val uri = androidx.core.content.FileProvider.getUriForFile(this, "$packageName.files", f)
+            takePicture.launch(uri)
+        } catch (ex: Exception) {
+            Toast.makeText(this, "No camera app available. Use Choose saved image.", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    /** Reads the receipt on the phone, then opens the expense form pre-filled for review. */
+    private fun onReceiptImage(f: java.io.File) {
+        Toast.makeText(this, "Reading receipt…", Toast.LENGTH_SHORT).show()
+        com.quill.punchlock.data.ReceiptStore.readText(this, f) { text ->
+            val parsed = com.quill.punchlock.data.ReceiptParser.parse(text ?: "")
+            showExpenses = true
+            renderAll()
+            showAddExpenseDialog(receipt = parsed, receiptFile = f, readFailed = text == null)
+        }
     }
 
     private fun renderClockOnly() {
         val ctrl = PunchLockApp.instance.controller
         val open = ctrl.openSegment()
-        if (open != null) {
+        val openWinch = open != null && open.second.kind.isWinch
+        if (openWinch) {
+            val seg = open!!.second
+            binding.clockAction.text = "WINCH\nOUT"
+            binding.clockAction.textSize = 28f
+            binding.clockTime.text = TimeMath.formatElapsed(TimeMath.segmentDurationMs(seg))
+            binding.clockCaption.text = "Tap to end winch-out"
+            binding.clockFace.setBackgroundResource(R.drawable.bg_overlay_face_out)
+            binding.punchBtn.contentDescription = "Winch out"
+            binding.winchBtn.text = "Switch to Regular Shift"
+            binding.winchStatus.visibility = View.VISIBLE
+            binding.winchStatus.text = "Winch-out running since ${TimeMath.formatTime(seg.inAt)}  ·  " +
+                if (seg.kind == com.quill.punchlock.data.PunchKind.WINCH_PERSONAL_OT) "Personal vehicle" else "Company vehicle · Regular time"
+        } else if (open != null) {
             binding.clockAction.text = getString(R.string.action_out)
             binding.clockTime.text = TimeMath.formatElapsed(TimeMath.segmentDurationMs(open.second))
             binding.clockCaption.text = getString(R.string.tap_out)
             binding.clockFace.setBackgroundResource(R.drawable.bg_overlay_face_out)
             binding.punchBtn.contentDescription = getString(R.string.action_out)
+            binding.clockAction.textSize = 36f
+            binding.winchBtn.text = "Switch to Winch-Out"
+            binding.winchStatus.visibility = View.GONE
         } else {
             binding.clockAction.text = getString(R.string.action_in)
             binding.clockTime.text = TimeMath.formatClock()
             binding.clockCaption.text = getString(R.string.tap_in)
             binding.clockFace.setBackgroundResource(R.drawable.bg_overlay_face_in)
             binding.punchBtn.contentDescription = getString(R.string.action_in)
+            binding.clockAction.textSize = 36f
+            binding.winchBtn.text = "Winch In"
+            binding.winchStatus.visibility = View.GONE
         }
-        val hours = TimeMath.msToHours(ctrl.weekTotalMs(PunchLockApp.instance.repository.load(), 0))
-        binding.fortyMeter.text = "This week: ${fmt2(hours)} / ${TimeMath.HOUR_GOAL.toInt()} h"
+        val wk = ctrl.weekSplit(PunchLockApp.instance.repository.load(), 0)
+        binding.fortyMeter.text = "This week regular: ${fmt2(TimeMath.msToHours(wk.regularMs))} / ${TimeMath.HOUR_GOAL.toInt()} h" +
+            if (wk.winchOtMs > 0) "\n+ Winch ${fmt2(TimeMath.msToHours(wk.winchOtMs))} h" else ""
     }
 
     private fun renderToday(store: PunchStore) {
         val todayKey = TimeMath.dateKey()
         binding.todayDate.text = longDate(TimeMath.parseDateKey(todayKey))
         val day = store.days[todayKey]
-        val total = if (day != null) TimeMath.dayTotalMs(day) else 0L
-        binding.todayTotal.text = "${fmt2(TimeMath.msToHours(total))} h"
+        val split = PunchLockApp.instance.controller.daySplit(day)
+        binding.todayTotal.text = if (split.winchOtMs > 0) {
+            "${fmt2(TimeMath.msToHours(split.regularMs))} h\n+ Winch ${fmt2(TimeMath.msToHours(split.winchOtMs))} h"
+        } else {
+            "${fmt2(TimeMath.msToHours(split.regularMs))} h"
+        }
+        binding.todayTotal.gravity = Gravity.END
         binding.lockTodayBtn.text = getString(if (day?.locked == true) R.string.unlock_today else R.string.lock_today)
         binding.todaySegments.removeAllViews()
         if (day == null || day.segments.isEmpty()) {
             binding.todaySegments.addView(subText(getString(R.string.no_punches_today)))
         } else {
+            var regularNo = 0
             day.segments.forEachIndexed { i, seg ->
-                val label = if (day.segments.size == 1) "Punch" else "Punch ${i + 1}"
-                val status = if (seg.outAt == null) "On duty now" else if (day.locked) "Locked" else null
+                val regularCount = day.segments.count { !it.kind.isWinch }
+                val label = if (seg.kind.isWinch) "Winch" else {
+                    regularNo += 1
+                    if (regularCount == 1) "Punch" else "Punch $regularNo"
+                }
+                val base = if (seg.outAt == null) (if (seg.kind.isWinch) "Winch-out running now" else "On duty now") else if (day.locked) "Locked" else null
+                val badge = winchBadge(seg)
+                val status = listOfNotNull(badge, base).joinToString("  ·  ").ifEmpty { null }
                 binding.todaySegments.addView(
                     row(
                         "$label: ${TimeMath.formatTime(seg.inAt)} → ${TimeMath.formatTime(seg.outAt)}",
                         "${fmt2(TimeMath.msToHours(TimeMath.segmentDurationMs(seg)))} h",
                         status,
+                        bold = seg.kind.isWinch,
                     ),
                 )
             }
-        }
-        val todays = store.expenses.filter { it.date == todayKey }
-        binding.todayExpenseTotal.text = money(todays.sumOf { it.amount })
-        binding.todayExpenses.removeAllViews()
-        if (todays.isEmpty()) {
-            binding.todayExpenses.addView(subText(getString(R.string.no_expenses_day)))
-        } else {
-            for (e in todays) binding.todayExpenses.addView(expenseRow(e, showDate = false))
         }
     }
 
@@ -183,65 +524,77 @@ class MainActivity : AppCompatActivity() {
                 weekOffset < 0 -> "\n${-weekOffset} week${if (weekOffset == -1) "" else "s"} ago"
                 else -> "\n$weekOffset week${if (weekOffset == 1) "" else "s"} ahead"
             }
-        val hours = TimeMath.msToHours(ctrl.weekTotalMs(store, weekOffset))
-        binding.weekTotal.text = "${fmt2(hours)} h"
-        binding.weekProgress.progress = ((hours / TimeMath.HOUR_GOAL) * 100).toInt().coerceIn(0, 100)
+        val wk = ctrl.weekSplit(store, weekOffset)
+        val regularHours = TimeMath.msToHours(wk.regularMs)
+        val otHours = TimeMath.msToHours(wk.winchOtMs)
+        // Big number = regular hours only (personal-vehicle winch-out OT is shown separately below).
+        binding.weekTotal.text = "${fmt2(regularHours)} h"
+        binding.weekTotal.textSize = 26f
+        binding.weekWinchLine.visibility = if (wk.winchOtMs > 0) View.VISIBLE else View.GONE
+        binding.weekWinchLine.text = "+ Winch ${fmt2(otHours)} h"
+        binding.weekProgress.progress = ((regularHours / TimeMath.HOUR_GOAL) * 100).toInt().coerceIn(0, 100)
 
         binding.weekDays.removeAllViews()
-        val weekKeys = dates.map { TimeMath.dateKey(it) }
         dates.forEachIndexed { idx, cal ->
             val key = TimeMath.dateKey(cal)
             val day = store.days[key]
-            val dayExpenses = store.expenses.filter { it.date == key }
             if (idx > 0) binding.weekDays.addView(divider())
             val block = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(0, dp(6), 0, dp(6))
             }
-            val dayHours = if (day != null) TimeMath.msToHours(TimeMath.dayTotalMs(day)) else 0.0
+            val ds = ctrl.daySplit(day)
+            val dayValue = if (ds.winchOtMs > 0 && ds.regularMs == 0L) {
+                "Winch ${fmt2(TimeMath.msToHours(ds.winchOtMs))} h"
+            } else if (ds.winchOtMs > 0) {
+                "${fmt2(TimeMath.msToHours(ds.regularMs))} h + Winch ${fmt2(TimeMath.msToHours(ds.winchOtMs))} h"
+            } else {
+                "${fmt2(TimeMath.msToHours(ds.regularMs))} h"
+            }
             block.addView(
                 row(
                     TimeMath.formatDayLabel(cal) + if (day?.locked == true) "  · Locked" else "",
-                    "${fmt2(dayHours)} h",
+                    dayValue,
                     null,
                     bold = true,
                     size = 16f,
                 ),
             )
             if (day != null) {
+                val regularCount = day.segments.count { !it.kind.isWinch }
+                var regularNo = 0
                 day.segments.forEachIndexed { i, seg ->
-                    val n = if (day.segments.size == 1) "" else " ${i + 1}"
+                    val label = if (seg.kind.isWinch) "Winch" else {
+                        regularNo += 1
+                        "Punch" + if (regularCount == 1) "" else " $regularNo"
+                    }
                     block.addView(
                         row(
-                            "    Punch$n   ${TimeMath.formatTime(seg.inAt)} → ${TimeMath.formatTime(seg.outAt)}" +
-                                if (seg.outAt == null) "  (on duty)" else "",
+                            "    $label   ${TimeMath.formatTime(seg.inAt)} → ${TimeMath.formatTime(seg.outAt)}" +
+                                if (seg.outAt == null) (if (seg.kind.isWinch) "  (winch-out running)" else "  (on duty)") else "",
                             "${fmt2(TimeMath.msToHours(TimeMath.segmentDurationMs(seg)))} h",
-                            null,
+                            winchBadge(seg)?.let { "    $it" },
                             size = 15f,
+                            bold = seg.kind.isWinch,
                         ),
                     )
                 }
             }
-            for (e in dayExpenses) {
-                block.addView(row("    Expense: ${e.description}", money(e.amount), milesLine(e), size = 14f, valueColor = R.color.money))
-            }
             binding.weekDays.addView(block)
         }
 
-        val weekExpenses = store.expenses.filter { it.date in weekKeys }.sortedBy { it.date }
-        binding.weekExpenseTotal.text = money(weekExpenses.sumOf { it.amount })
-        binding.expensesList.removeAllViews()
-        if (weekExpenses.isEmpty()) {
-            binding.expensesList.addView(subText(getString(R.string.no_expenses_week)))
-        } else {
-            for (e in weekExpenses) binding.expensesList.addView(expenseRow(e, showDate = true))
-        }
     }
 
     // ---------- Add / delete expense ----------
 
-    private fun showAddExpenseDialog() {
+    private fun showAddExpenseDialog(
+        existing: Expense? = null,
+        receipt: com.quill.punchlock.data.ReceiptParser.Parsed? = null,
+        receiptFile: java.io.File? = null,
+        readFailed: Boolean = false,
+    ) {
         val repo = PunchLockApp.instance.repository
+        val decimalEarly = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
         val pad = dp(20)
         val form = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -252,6 +605,8 @@ class MainActivity : AppCompatActivity() {
 
         // Date: defaults to today, tap to change.
         val chosen = Calendar.getInstance()
+        val presetDate = existing?.date ?: receipt?.date
+        if (presetDate != null) try { chosen.timeInMillis = TimeMath.parseDateKey(presetDate).timeInMillis } catch (_: Exception) {}
         val dateBtn = Button(this).apply {
             isAllCaps = false
             textSize = 16f
@@ -280,7 +635,9 @@ class MainActivity : AppCompatActivity() {
         odoRow.addView(start.first, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(8) })
         odoRow.addView(end.first, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(8) })
 
-        val lastEnd = ExpenseMath.lastEndOdometer(repo.load().expenses)
+        // 1.0.9: a scanned receipt is not a mileage expense; never carry the previous odometer into it.
+        val receiptReview = receipt != null && existing == null
+        val lastEnd = if (receiptReview) null else ExpenseMath.lastEndOdometer(repo.load().expenses)
         if (lastEnd != null) start.second.setText(ExpenseMath.fmtOdo(lastEnd))
 
         val rate = labeledField("Rate per mile ($)", decimal)
@@ -327,7 +684,7 @@ class MainActivity : AppCompatActivity() {
         fun refreshPreview() {
             if (manualMode) {
                 milesOut.visibility = View.GONE
-                amountOut.text = "Manual amount (no mileage)"
+                amountOut.text = if (receiptReview) "Receipt amount (no mileage)" else "Manual amount (no mileage)"
                 amountOut.setTextColor(color(R.color.text_main))
                 errorOut.visibility = View.GONE
                 return
@@ -360,10 +717,83 @@ class MainActivity : AppCompatActivity() {
             manualToggle.text = if (manualMode) "Use odometer instead" else "Manual amount instead (non-mileage expense)"
             refreshPreview()
         }
-        refreshPreview()
+
+        // 1.0.8: receipt details, company paid.
+        val gallonsF = labeledField("Gallons (optional)", decimalEarly)
+        val ppgF = labeledField("Price per gallon ($, optional)", decimalEarly)
+        gallonsF.second.id = R.id.expenseGallons
+        ppgF.second.id = R.id.expensePricePerGallon
+        val fuelRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        fuelRow.addView(gallonsF.first, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(8) })
+        fuelRow.addView(ppgF.first, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(8) })
+        val detailsF = labeledField("Receipt details (optional)", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES)
+        detailsF.second.id = R.id.expenseReceiptDetails
+        detailsF.second.minLines = 2
+        detailsF.second.gravity = Gravity.TOP or Gravity.START
+        val companyF = labeledField("Company paid ($, optional)", decimalEarly, "")
+        companyF.second.id = R.id.expenseCompanyPaid
+
+        val reviewNote = TextView(this).apply {
+            id = R.id.receiptReviewNote
+            setTextColor(color(R.color.text_main))
+            textSize = 15f
+            setTypeface(typeface, Typeface.BOLD)
+            setPadding(0, dp(4), 0, dp(4))
+            visibility = View.GONE
+        }
+        if (receipt != null) {
+            reviewNote.visibility = View.VISIBLE
+            reviewNote.text = if (readFailed || receipt.rawText.isBlank())
+                "Could not read this receipt. Fill in the details below."
+            else "Filled in from the receipt. Check every field and fix anything that is wrong before saving."
+        }
+
+        // Prefill from an existing expense (edit) or from the receipt.
+        var startManual = false
+        if (existing != null) {
+            desc.second.setText(existing.description)
+            if (existing.startOdometer != null || existing.endOdometer != null) {
+                existing.startOdometer?.let { start.second.setText(ExpenseMath.fmtOdo(it)) }
+                existing.endOdometer?.let { end.second.setText(ExpenseMath.fmtOdo(it)) }
+                if (existing.rate > 0) rate.second.setText(String.format(Locale.US, "%.2f", existing.rate))
+            } else {
+                startManual = true
+                manual.second.setText(fmt2(existing.amount))
+            }
+            existing.gallons?.let { gallonsF.second.setText(String.format(Locale.US, "%.3f", it)) }
+            existing.pricePerGallon?.let { ppgF.second.setText(String.format(Locale.US, "%.3f", it)) }
+            existing.receiptDetails?.let { detailsF.second.setText(it) }
+            existing.companyPaid?.let { companyF.second.setText(fmt2(it)) }
+        } else if (receipt != null) {
+            receipt.merchant?.let { desc.second.setText(it) }
+            // 1.0.9: receipt review always uses the receipt amount, never mileage.
+            startManual = true
+            if (receipt.total != null) {
+                manual.second.setText(fmt2(receipt.total))
+                // Uploading a receipt means the company paid for it. Still editable.
+                companyF.second.setText(fmt2(receipt.total))
+            }
+            receipt.gallons?.let { gallonsF.second.setText(String.format(Locale.US, "%.3f", it)) }
+            receipt.pricePerGallon?.let { ppgF.second.setText(String.format(Locale.US, "%.3f", it)) }
+            receipt.details?.let { detailsF.second.setText(it) }
+        }
+
+        if (startManual) manualToggle.performClick() else refreshPreview()
+        if (receiptReview) {
+            // 1.0.9: hide odometer, rate, mileage preview and the mileage/manual switch for a scanned receipt.
+            odoRow.visibility = View.GONE
+            rate.first.visibility = View.GONE
+            milesOut.visibility = View.GONE
+            manualToggle.visibility = View.GONE
+            manual.first.visibility = View.VISIBLE
+            (manual.first.getChildAt(0) as? TextView)?.text = "Amount from receipt ($)"
+            manualMode = true
+            refreshPreview()
+        }
 
         listOf<View>(
-            dateBtn, desc.first, odoRow, rate.first, manual.first, milesOut, amountOut, errorOut, manualToggle,
+            reviewNote, dateBtn, desc.first, odoRow, rate.first, manual.first, milesOut, amountOut, errorOut, manualToggle,
+            fuelRow, detailsF.first, companyF.first,
         ).forEach { form.addView(it) }
         val scroll = android.widget.ScrollView(this).apply {
             setBackgroundColor(color(R.color.white))
@@ -371,7 +801,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         val title = TextView(this).apply {
-            text = "Add expense"
+            text = if (existing != null) "Edit expense" else if (receipt != null) "Review expense" else "Add expense"
             setTextColor(color(R.color.text_main))
             textSize = 22f
             setTypeface(typeface, Typeface.BOLD)
@@ -420,17 +850,58 @@ class MainActivity : AppCompatActivity() {
                         Toast.makeText(this, res.message, Toast.LENGTH_LONG).show()
                     }
                     is ExpenseMath.Result.Ok -> {
-                        PunchLockApp.instance.controller.addExpense(
-                            TimeMath.dateKey(chosen), d, res.miles, res.rate, res.amount,
-                            res.startOdometer, res.endOdometer,
+                        fun optNum(t: String?): Pair<Boolean, Double?> {
+                            if (t.isNullOrBlank()) return true to null
+                            val v = ExpenseMath.parseNumber(t) ?: return false to null
+                            return true to v
+                        }
+                        val (gOk, g) = optNum(gallonsF.second.text?.toString())
+                        val (pOk, p) = optNum(ppgF.second.text?.toString())
+                        val (cOk, c) = optNum(companyF.second.text?.toString())
+                        if (!gOk || !pOk || !cOk) {
+                            val msg = if (!cOk) "Company paid must be a dollar amount, or blank." else "Gallons and price per gallon must be numbers, or blank."
+                            errorOut.text = msg
+                            errorOut.visibility = View.VISIBLE
+                            return@setOnClickListener
+                        }
+                        val ctrl = PunchLockApp.instance.controller
+                        val id = existing?.id ?: ("exp-" + repo.newId())
+                        var imageName = existing?.receiptImage
+                        if (receiptFile != null) {
+                            imageName = com.quill.punchlock.data.ReceiptStore.keep(this, receiptFile, id) ?: imageName
+                        }
+                        val detailsText = detailsF.second.text?.toString()?.trim()?.takeIf { it.isNotEmpty() }
+                        val full = Expense(
+                            id = id,
+                            date = TimeMath.dateKey(chosen),
+                            description = d,
+                            miles = res.miles,
+                            rate = res.rate,
+                            amount = res.amount,
+                            note = existing?.note,
+                            userAdded = true,
+                            startOdometer = res.startOdometer,
+                            endOdometer = res.endOdometer,
+                            companyPaid = c?.let { ExpenseMath.roundCents(it) },
+                            gallons = g,
+                            pricePerGallon = p,
+                            receiptDetails = detailsText,
+                            receiptImage = imageName,
                         )
-                        if (!manualMode) repo.saveLastRate(res.rate)
+                        if (existing != null) ctrl.updateExpense(full) else ctrl.addExpenseFull(full)
+                        if (receiptFile != null && receiptFile.name.startsWith("capture-")) receiptFile.delete()
+                        pendingCapture = null
+                        pendingCapturePath = null
+                        if (!manualMode && !receiptReview) repo.saveLastRate(res.rate)
                         Toast.makeText(this, "Expense saved: ${money(res.amount)}", Toast.LENGTH_SHORT).show()
                         dialog.dismiss()
                         renderAll()
                     }
                 }
             }
+        }
+        dialog.setOnCancelListener {
+            if (receiptFile != null && receiptFile.name.startsWith("capture-")) receiptFile.delete()
         }
         dialog.show()
     }
@@ -541,6 +1012,13 @@ class MainActivity : AppCompatActivity() {
             textSize = 13f
         })
         return box
+    }
+
+    /** 1.0.10: badge for winch-out rows; null for regular punches. */
+    private fun winchBadge(seg: com.quill.punchlock.data.Segment): String? = when (seg.kind) {
+        com.quill.punchlock.data.PunchKind.WINCH_PERSONAL_OT -> null
+        com.quill.punchlock.data.PunchKind.WINCH_COMPANY -> "Company vehicle"
+        else -> null
     }
 
     private fun subText(text: String) = TextView(this).apply {
