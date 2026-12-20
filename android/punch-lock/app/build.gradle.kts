@@ -13,8 +13,8 @@ android {
         // 1.0.8: phones only need ARM libraries for on-device receipt reading (keeps the download smaller).
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
         targetSdk = 35
-        versionCode = 11
-        versionName = "1.0.10"
+        versionCode = 12
+        versionName = "1.0.11"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

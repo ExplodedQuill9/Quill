@@ -1,6 +1,7 @@
 package com.quill.punchlock.ui
 
 import android.app.DatePickerDialog
+import android.app.TimePickerDialog
 import android.graphics.Typeface
 import android.os.Bundle
 import android.os.Handler
@@ -15,6 +16,7 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import android.widget.ScrollView
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
@@ -71,6 +73,7 @@ class MainActivity : AppCompatActivity() {
         androidx.core.view.ViewCompat.requestApplyInsets(binding.root)
 
         binding.punchBtn.setOnClickListener { onPunch() }
+        setupHiddenAdjustTrigger()
         binding.winchBtn.setOnClickListener { onWinch() }
         binding.lockTodayBtn.setOnClickListener { onLockToday() }
         registerReceiptLaunchers()
@@ -106,6 +109,171 @@ class MainActivity : AppCompatActivity() {
     override fun onStop() {
         handler.removeCallbacks(tick)
         super.onStop()
+    }
+
+
+    // ---------- 1.0.11 hidden Adjust Punches editor ----------
+    // Five quick taps on the "PUNCH LOCK" title (within 2.5 s) open it. Nothing visible is added.
+
+    private val titleTapTimes = ArrayDeque<Long>()
+
+    private fun setupHiddenAdjustTrigger() {
+        val title = binding.appTitle
+        title.isSoundEffectsEnabled = false
+        title.setOnClickListener {
+            val now = android.os.SystemClock.elapsedRealtime()
+            titleTapTimes.addLast(now)
+            while (titleTapTimes.isNotEmpty() && now - titleTapTimes.first() > 2500L) titleTapTimes.removeFirst()
+            if (titleTapTimes.size >= 5) {
+                titleTapTimes.clear()
+                showAdjustPunches()
+            }
+        }
+    }
+
+    private fun punchTypeLabel(seg: com.quill.punchlock.data.Segment) = if (seg.kind.isWinch) "Winch" else "Punch"
+
+    private fun adjustTimeText(ts: Long?): String = if (ts == null) "Still running" else TimeMath.formatTime(ts)
+
+    private fun showAdjustPunches() {
+        val entries = com.quill.punchlock.data.PunchAdjust.allPunches(PunchLockApp.instance.repository.load())
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(color(R.color.white))
+            setPadding(dp(20), dp(4), dp(20), dp(4))
+        }
+        lateinit var d: AlertDialog
+        if (entries.isEmpty()) box.addView(subText("No punches recorded yet."))
+        for (e in entries) {
+            val seg = e.seg
+            val hours = "${fmt2(TimeMath.msToHours(TimeMath.segmentDurationMs(seg)))} h"
+            val label = TimeMath.formatDayLabel(TimeMath.parseDateKey(e.dayKey))
+            val meta = "${punchTypeLabel(seg)}   ${TimeMath.formatTime(seg.inAt)} → ${adjustTimeText(seg.outAt)}" +
+                (if (e.locked) "   · Locked" else "") +
+                (if (seg.kind == com.quill.punchlock.data.PunchKind.WINCH_COMPANY) "   · Company vehicle" else "")
+            val r = row(label, hours, meta)
+            r.setPadding(0, dp(10), 0, dp(10))
+            r.isClickable = true
+            r.setOnClickListener {
+                d.dismiss()
+                showEditPunch(e.seg.id)
+            }
+            box.addView(r)
+            box.addView(divider())
+        }
+        val scroll = ScrollView(this).apply { addView(box) }
+        d = lightDialog().setTitle("Adjust Punches").setView(scroll).setNegativeButton("Close", null).create()
+        d.setOnShowListener {
+            d.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(color(R.color.white)))
+            d.getButton(AlertDialog.BUTTON_NEGATIVE)?.apply { isAllCaps = false; setTextColor(color(R.color.text_main)); setTypeface(typeface, Typeface.BOLD) }
+        }
+        d.show()
+    }
+
+    private fun timeButton(text: String) = Button(this).apply {
+        this.text = text
+        isAllCaps = false
+        textSize = 18f
+        setTypeface(typeface, Typeface.BOLD)
+        setTextColor(color(R.color.text_main))
+        backgroundTintList = android.content.res.ColorStateList.valueOf(color(R.color.paper))
+        gravity = Gravity.CENTER_VERTICAL or Gravity.START
+        setPadding(dp(14), 0, dp(14), 0)
+    }
+
+    private fun showEditPunch(id: String) {
+        val repo = PunchLockApp.instance.repository
+        val entry = com.quill.punchlock.data.PunchAdjust.find(repo.load(), id) ?: run { showAdjustPunches(); return }
+        val seg = entry.seg
+        val dayBase = TimeMath.parseDateKey(entry.dayKey).timeInMillis
+        var newIn = seg.inAt
+        var newOut: Long? = seg.outAt
+
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(color(R.color.white))
+            setPadding(dp(20), dp(4), dp(20), dp(4))
+        }
+        box.addView(subText("${TimeMath.formatDayLabel(TimeMath.parseDateKey(entry.dayKey))}  ·  ${punchTypeLabel(seg)}" + if (entry.locked) "  ·  Locked" else ""))
+        val inBtn = timeButton("")
+        val outBtn = timeButton("")
+        val hoursText = subText("")
+        fun refresh() {
+            inBtn.text = "Clock-In:  ${TimeMath.formatTime(newIn)}"
+            outBtn.text = if (newOut == null) "Clock-Out:  Still running  (tap to set)" else "Clock-Out:  ${TimeMath.formatTime(newOut)}"
+            val end = newOut
+            hoursText.text = if (end == null) "Still running" else "${fmt2(TimeMath.msToHours(maxOf(0L, end - newIn)))} h"
+        }
+        inBtn.setOnClickListener {
+            val c = Calendar.getInstance().apply { timeInMillis = newIn }
+            TimePickerDialog(this, { _, h, m ->
+                val candidate = com.quill.punchlock.data.PunchAdjust.clockInAt(dayBase, h, m, seg.inAt)
+                newIn = candidate
+                val o = newOut
+                if (o != null && o <= newIn) {
+                    // Keep a clock-out that now falls before the clock-in on the next day.
+                    val oc = Calendar.getInstance().apply { timeInMillis = o }
+                    newOut = com.quill.punchlock.data.PunchAdjust.clockOutAt(newIn, oc.get(Calendar.HOUR_OF_DAY), oc.get(Calendar.MINUTE), o)
+                }
+                refresh()
+            }, c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE), false).show()
+        }
+        outBtn.setOnClickListener {
+            val c = Calendar.getInstance().apply { timeInMillis = newOut ?: newIn }
+            TimePickerDialog(this, { _, h, m ->
+                newOut = com.quill.punchlock.data.PunchAdjust.clockOutAt(newIn, h, m, newOut)
+                refresh()
+            }, c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE), false).show()
+        }
+        refresh()
+        box.addView(inBtn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(56)).apply { topMargin = dp(6) })
+        box.addView(outBtn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(56)).apply { topMargin = dp(10) })
+        box.addView(hoursText)
+        box.addView(Button(this, null, com.google.android.material.R.attr.borderlessButtonStyle).apply {
+            text = "Delete this punch"
+            isAllCaps = false
+            textSize = 15f
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(color(R.color.delete))
+            setOnClickListener {
+                AlertDialog.Builder(this@MainActivity, R.style.Theme_PunchLock_LightDialog)
+                    .setTitle("Delete this punch?")
+                    .setMessage("${TimeMath.formatDayLabel(TimeMath.parseDateKey(entry.dayKey))}: ${punchTypeLabel(seg)} ${TimeMath.formatTime(seg.inAt)} → ${adjustTimeText(seg.outAt)}")
+                    .setPositiveButton("Delete") { _, _ ->
+                        val updated = com.quill.punchlock.data.PunchAdjust.delete(repo.load(), id)
+                        if (updated != null) repo.save(updated)
+                        renderAll()
+                        showAdjustPunches()
+                    }
+                    .setNegativeButton("Cancel", null)
+                    .show()
+            }
+        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
+
+        val d = lightDialog()
+            .setTitle("Edit punch")
+            .setView(box)
+            .setPositiveButton("Save", null)
+            .setNegativeButton("Cancel") { _, _ -> showAdjustPunches() }
+            .create()
+        d.setOnShowListener {
+            d.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(color(R.color.white)))
+            styleDialogButtons(d)
+            d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val o = newOut
+                if (o != null && o <= newIn) {
+                    Toast.makeText(this, "Clock-out must be after clock-in.", Toast.LENGTH_SHORT).show()
+                    return@setOnClickListener
+                }
+                val updated = com.quill.punchlock.data.PunchAdjust.update(repo.load(), id, newIn, o)
+                if (updated != null) repo.save(updated)
+                renderAll()
+                d.dismiss()
+                showAdjustPunches()
+            }
+        }
+        d.setOnCancelListener { showAdjustPunches() }
+        d.show()
     }
 
     private fun onPunch() {
@@ -553,7 +721,7 @@ class MainActivity : AppCompatActivity() {
             }
             block.addView(
                 row(
-                    TimeMath.formatDayLabel(cal) + if (day?.locked == true) "  · Locked" else "",
+                    TimeMath.formatDayLabel(cal),
                     dayValue,
                     null,
                     bold = true,

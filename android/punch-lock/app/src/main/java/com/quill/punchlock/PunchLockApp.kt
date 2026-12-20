@@ -9,6 +9,7 @@ import com.quill.punchlock.data.PunchFix106b
 import com.quill.punchlock.data.PunchFix107
 import com.quill.punchlock.data.PunchFix109
 import com.quill.punchlock.data.PunchFix110
+import com.quill.punchlock.data.PunchFix111
 import com.quill.punchlock.data.PunchRepository
 
 class PunchLockApp : Application() {
@@ -30,6 +31,8 @@ class PunchLockApp : Application() {
         private set
     lateinit var fix110: PunchFix110
         private set
+    lateinit var fix111: PunchFix111
+        private set
 
     override fun onCreate() {
         super.onCreate()
@@ -44,6 +47,7 @@ class PunchLockApp : Application() {
         fix107 = PunchFix107(this, repository)
         fix109 = PunchFix109(this, repository)
         fix110 = PunchFix110(this, repository)
+        fix111 = PunchFix111(this, repository)
         controller = PunchController(
             load = { repository.load() },
             save = { repository.save(it) },
@@ -64,6 +68,8 @@ class PunchLockApp : Application() {
         fix109.runStartup()
         // 1.0.10: separate the Dec 16 and Dec 17 personal-vehicle winch-outs as guaranteed OT (once).
         fix110.runStartup()
+        // 1.0.11: Sat Dec 19 regular punch clock-out 11:45 PM -> 11:00 PM ET (once).
+        fix111.runStartup()
         repository.ensureMirror()
     }
 
