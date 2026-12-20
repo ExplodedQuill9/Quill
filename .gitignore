@@ -2,3 +2,14 @@ cosign.key
 _build_*
 output
 _build-*/**
+punch-lock/node_modules/
+punch-lock/public/
+punch-lock/dist/
+android/punch-lock/local.properties
+android/punch-lock/.gradle/
+android/punch-lock/**/build/
+*.jks
+*.keystore
+android/punch-lock/keystore/
+android/punch-lock/robolectric-deps/
+punchlock-shots/

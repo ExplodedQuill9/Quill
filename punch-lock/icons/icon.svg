@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Punch Lock">
+  <rect width="512" height="512" rx="96" fill="#102A2E"/>
+  <circle cx="256" cy="230" r="128" fill="none" stroke="#C9892A" stroke-width="28"/>
+  <circle cx="256" cy="230" r="18" fill="#F2F6F7"/>
+  <path d="M256 118v112l72 42" fill="none" stroke="#F2F6F7" stroke-width="28" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="176" y="352" width="160" height="88" rx="22" fill="#C9892A"/>
+  <path d="M214 352v-28a42 42 0 0 1 84 0v28" fill="none" stroke="#C9892A" stroke-width="22" stroke-linecap="round"/>
+</svg>

@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#102A2E" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta
+      name="description"
+      content="Simple on-duty clock for Amazon DSP fleet. Records real punch time, including waiting for vans."
+    />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" href="./icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="./icons/icon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Outfit:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./styles.css" />
+    <title>Punch Lock</title>
+  </head>
+  <body>
+    <div class="atmosphere" aria-hidden="true"></div>
+    <main class="app">
+      <header class="hero">
+        <p class="brand">Punch Lock</p>
+        <button type="button" class="clock-btn" id="punchBtn" aria-label="In">
+          <span class="clock-ring" aria-hidden="true"></span>
+          <span class="clock-face">
+            <span class="clock-action" id="clockAction">IN</span>
+            <span class="clock-time" id="liveClock">0:00:00</span>
+            <span class="clock-caption" id="statusLine">Tap IN to start</span>
+          </span>
+        </button>
+        <p class="forty-meter" id="fortyMeter" aria-live="polite">This week: 0.00 / 40 h</p>
+      </header>
+
+      <section class="panel today-panel" aria-labelledby="todayHeading">
+        <div class="panel-head">
+          <h2 id="todayHeading">Today</h2>
+          <span class="chip" id="todayTotal">0.00 h</span>
+        </div>
+        <p class="hint" id="todayHint">
+          One button only: tap IN, it becomes OUT. Tap OUT, it becomes IN. Repeat for splits/call-ins.
+        </p>
+        <ul class="segment-list" id="todaySegments"></ul>
+        <div class="row-actions">
+          <button type="button" class="ghost-btn" id="lockTodayBtn">Lock today</button>
+          <button type="button" class="share-btn" id="shareTodayBtn">Share today</button>
+          <button type="button" class="ghost-btn" id="copyTodayBtn">Copy today</button>
+        </div>
+      </section>
+
+      <section class="panel week-panel" aria-labelledby="weekHeading">
+        <div class="panel-head">
+          <h2 id="weekHeading">This week</h2>
+          <div class="week-nav">
+            <button type="button" class="icon-btn" id="prevWeekBtn" aria-label="Previous week">
+              ‹
+            </button>
+            <button type="button" class="icon-btn" id="nextWeekBtn" aria-label="Next week">
+              ›
+            </button>
+          </div>
+        </div>
+        <p class="week-range" id="weekRange"></p>
+        <p class="week-total" id="weekTotal">0.00 hours</p>
+        <div class="progress-wrap" aria-hidden="true">
+          <div class="progress-bar" id="weekProgress"></div>
+        </div>
+        <ul class="day-list" id="weekDays"></ul>
+        <div class="row-actions">
+          <button type="button" class="share-btn" id="shareWeekBtn">Share full week</button>
+          <button type="button" class="ghost-btn" id="copyWeekBtn">Copy week</button>
+        </div>
+        <p class="hint" id="shareHint">
+          Share today or the full week — whichever your manager wants.
+        </p>
+      </section>
+
+      <section class="panel settings-panel" aria-labelledby="settingsHeading">
+        <h2 id="settingsHeading">Settings</h2>
+        <label class="field">
+          <span>Your name on shared summaries</span>
+          <input type="text" id="workerName" maxlength="60" placeholder="Optional" autocomplete="name" />
+        </label>
+        <p class="hint">
+          Built for DSP fleet split shifts: tap IN/OUT for every block — morning shift, afternoon shift,
+          or a random call-in to pull a stuck van. Waiting time counts. No edits after. Sun–Sat weeks;
+          previous week clears on Wednesday.
+        </p>
+        <div class="row-actions">
+          <button type="button" class="ghost-btn" id="clearWeekBtn">Clear this week now</button>
+        </div>
+      </section>
+    </main>
+
+    <div class="snackbar" id="snackbar" role="status" aria-live="polite" hidden></div>
+
+    <script src="./app.js" defer></script>
+  </body>
+</html>
