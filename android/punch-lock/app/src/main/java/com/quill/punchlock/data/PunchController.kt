@@ -45,7 +45,7 @@ class PunchController(
     fun winchIn(kind: PunchKind): PunchResult {
         require(kind.isWinch) { "winchIn needs a winch kind" }
         var store = load()
-        val todayKey = TimeMath.dateKey()
+        val todayKey = TimeMath.dateKey(nowMs())
         store = ensureDay(store, todayKey)
         val day = store.days.getValue(todayKey)
         if (day.locked) {
@@ -130,7 +130,7 @@ class PunchController(
 
     private fun punchRegular(): PunchResult {
         var store = load()
-        val todayKey = TimeMath.dateKey()
+        val todayKey = TimeMath.dateKey(nowMs())
         store = ensureDay(store, todayKey)
         val day = store.days.getValue(todayKey)
         if (day.locked) {
@@ -168,7 +168,7 @@ class PunchController(
 
     fun toggleLockToday(): PunchResult {
         var store = load()
-        val todayKey = TimeMath.dateKey()
+        val todayKey = TimeMath.dateKey(nowMs())
         store = ensureDay(store, todayKey)
         val day = store.days.getValue(todayKey)
         val open = openSegment(store)
@@ -246,7 +246,7 @@ class PunchController(
     }
 
     fun weekTotalMs(store: PunchStore, offset: Int = 0, now: Long = nowMs()): Long {
-        return TimeMath.weekDates(offset).sumOf { cal ->
+        return TimeMath.weekDates(offset, TimeMath.calendarAt(now)).sumOf { cal ->
             val day = store.days[TimeMath.dateKey(cal)]
             if (day != null) TimeMath.dayTotalMs(day, now) else 0L
         }
@@ -273,7 +273,7 @@ class PunchController(
     fun weekSplit(store: PunchStore, offset: Int = 0, now: Long = nowMs()): SplitTotals {
         var regular = 0L
         var ot = 0L
-        for (cal in TimeMath.weekDates(offset)) {
+        for (cal in TimeMath.weekDates(offset, TimeMath.calendarAt(now))) {
             val t = daySplit(store.days[TimeMath.dateKey(cal)], now)
             regular += t.regularMs
             ot += t.winchOtMs

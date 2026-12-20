@@ -16,6 +16,10 @@ object TimeMath {
         return "${cal.get(Calendar.YEAR)}-${pad(cal.get(Calendar.MONTH) + 1)}-${pad(cal.get(Calendar.DAY_OF_MONTH))}"
     }
 
+    fun calendarAt(nowMs: Long): Calendar = Calendar.getInstance().apply { timeInMillis = nowMs }
+
+    fun dateKey(nowMs: Long): String = dateKey(calendarAt(nowMs))
+
     fun parseDateKey(key: String): Calendar {
         val parts = key.split("-").map { it.toInt() }
         return Calendar.getInstance().apply {

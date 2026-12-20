@@ -214,7 +214,7 @@ class Punch108Test {
         val today = texts(a.findViewById(R.id.todayPage)).joinToString("\n")
         assertFalse(today.contains("$"))
         assertFalse(today.contains("xpense"))
-        a.findViewById<View>(R.id.tabHistory).performClick()
+        showHistoryWeek(a, "2026-12-16")
         val hist = texts(a.findViewById(R.id.historyPage)).joinToString("\n")
         assertFalse(hist.contains("$"))
         assertFalse(hist.contains("xpense"))

@@ -120,7 +120,7 @@ class Punch111Test {
         ctx.getSharedPreferences("punch_lock_fix_111", Context.MODE_PRIVATE).edit().clear().commit()
         PunchLockApp.instance.fix111.runStartup()
         val a = Robolectric.buildActivity(MainActivity::class.java).setup().get()
-        a.findViewById<View>(R.id.tabHistory).performClick()
+        showHistoryWeek(a, "2026-12-19")
         val shown = texts(a.window.decorView).joinToString("\n")
         assertTrue(shown, shown.contains("3:00 PM → 11:00 PM"))
         assertTrue(shown, shown.contains("41.94 h"))
