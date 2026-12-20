@@ -12,3 +12,4 @@ android/punch-lock/**/build/
 *.keystore
 android/punch-lock/keystore/
 android/punch-lock/robolectric-deps/
+punchlock-shots/

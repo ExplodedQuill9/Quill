@@ -24,7 +24,7 @@ import java.util.TimeZone
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w412dp-h915dp-420dpi")
 class Screenshot109Test {
-    private val dir = File("/workspace/punchlock-shots/v109").apply { mkdirs() }
+    private val dir = File(System.getProperty("java.io.tmpdir"), "punchlock-shots/v109").apply { mkdirs() }
 
     private val circleKDetails = """
         47072D7

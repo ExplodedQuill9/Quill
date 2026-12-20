@@ -24,7 +24,7 @@ import java.util.TimeZone
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w412dp-h915dp-420dpi")
 class Screenshot110Test {
-    private val dir = File("/workspace/punchlock-shots/v110").apply { mkdirs() }
+    private val dir = File(System.getProperty("java.io.tmpdir"), "punchlock-shots/v110").apply { mkdirs() }
 
     private fun at(day: Int, h: Int, m: Int): Long = Calendar.getInstance(TimeZone.getTimeZone("America/New_York")).apply {
         clear(); set(2026, Calendar.DECEMBER, day, h, m, 0)

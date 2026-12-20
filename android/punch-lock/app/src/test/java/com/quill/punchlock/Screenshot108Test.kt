@@ -24,7 +24,7 @@ import java.util.TimeZone
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w412dp-h915dp-420dpi")
 class Screenshot108Test {
-    private val dir = File("/workspace/punchlock-shots/v108").apply { mkdirs() }
+    private val dir = File(System.getProperty("java.io.tmpdir"), "punchlock-shots/v108").apply { mkdirs() }
 
     private fun save(a: MainActivity, name: String) {
         val root = a.window.decorView
